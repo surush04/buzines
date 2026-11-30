@@ -13,6 +13,8 @@ import { WebSocketModule } from './infrastructure/websocket/websocket.module';
 import { DirectiveModule } from './modules/directives/directive.module';
 import { WorkModule } from './modules/work/work.module';
 import { CeoModule } from './modules/ceo/ceo.module';
+import { AssistantModule } from './modules/assistant/assistant.module';
+import { StrategyModule } from './modules/strategy/strategy.module';
 import { BosModule } from './modules/bos/bos.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { HealthController } from './health.controller';
@@ -32,6 +34,8 @@ import { HealthController } from './health.controller';
     WorkModule,
     CeoModule,
     BosModule,
+    AssistantModule,
+    StrategyModule,
   ],
   controllers: [HealthController],
   providers: [

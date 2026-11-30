@@ -1,0 +1,57 @@
+:host { display: flex; flex-direction: column; min-height: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: var(--card); font-size: 13.5px; }
+p, h2, ul, dl, dd { margin: 0; padding: 0; list-style: none; }
+button { cursor: pointer; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+button:focus-visible { outline: 2px solid #c99a41; outline-offset: 1px; }
+.muted { color: var(--muted); }
+
+header { display: flex; align-items: center; gap: 11px; padding: 14px 14px 10px; }
+h2 { font-size: 16px; font-weight: 600; }
+.logo { display: grid; place-items: center; width: 29px; height: 29px; border-radius: 50%; background: #17181b; color: #f7e0a4; }
+.logo svg { width: 62%; height: 62%; }
+
+.body { flex: 1; min-height: 0; padding: 0 10px 8px; overflow-y: auto; overflow-wrap: anywhere; scrollbar-width: thin; }
+.box { padding: 12px 10px 14px; border-radius: 14px; background: linear-gradient(180deg, var(--soft), transparent); }
+.run { display: flex; align-items: center; gap: 9px; }
+.run app-icon { width: 19px; height: 19px; color: #a87a26; }
+.run b { font-weight: 600; }
+.run:hover:not(:disabled) b { text-decoration: underline; }
+ul { margin: 10px 0 4px; }
+li button { display: flex; gap: 8px; width: 100%; padding: 5px 6px; border-radius: 8px; line-height: 1.35; text-align: left; }
+li button:hover { background: var(--soft); }
+li app-icon { width: 17px; height: 17px; margin-top: 1px; }
+.ok app-icon { color: #2f9e2f; }
+.warn app-icon { color: #e6a417; }
+.bad app-icon { color: var(--bad); }
+.link { color: #a87a26; font-size: 12.5px; text-decoration: underline dotted; text-underline-offset: 3px; }
+
+.rec { margin-top: 12px; padding: 0 6px; line-height: 1.45; }
+.rec-title { display: flex; justify-content: space-between; margin-bottom: 4px; }
+.rec-title b { font-weight: 600; }
+.rec-title span { color: var(--muted); font-size: 12px; }
+.rec-title button { padding: 0 6px; }
+dl { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 3px 9px; margin-top: 8px; font-size: 11.5px; }
+dt { color: var(--muted); }
+.gold { display: flex; align-items: center; justify-content: center; gap: 13px; width: 100%; max-width: 215px; margin-top: 16px; padding: 10px 14px; border-radius: 10px; background: linear-gradient(180deg, #d2a94e, #a47a24); color: #fff; font-weight: 600; box-shadow: 0 4px 10px rgba(166, 124, 38, 0.3); }
+.gold app-icon { width: 14px; height: 14px; }
+
+.msg { max-width: 94%; margin-top: 9px; padding: 8px 11px; border-radius: 13px; background: var(--soft); white-space: pre-line; line-height: 1.4; }
+.msg.mine { margin-left: auto; background: #f4e8cb; color: #3a2c0c; }
+.msg ol { margin: 6px 0 0; padding-left: 20px; list-style: decimal; white-space: normal; }
+.msg small { color: var(--muted); }
+.actions { display: flex; gap: 8px; margin-top: 7px; white-space: normal; }
+.actions button { padding: 5px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 12.5px; }
+.actions .dark { background: #17181b; color: #fff; }
+
+footer { flex: none; padding: 0 8px 10px; }
+.error { margin-bottom: 6px; color: var(--bad); font-size: 12px; }
+.composer { display: flex; align-items: center; gap: 8px; padding: 6px 7px 6px 10px; border-radius: 15px; background: var(--card); box-shadow: 0 3px 14px rgba(40, 40, 60, 0.12); }
+.composer:focus-within { box-shadow: 0 0 0 1.5px #d8b467; }
+textarea { flex: 1; min-width: 0; max-height: 100px; padding: 5px 0; border: 0; outline: none; background: transparent; font-size: 13px; resize: none; field-sizing: content; }
+.clip { position: relative; display: grid; place-items: center; color: var(--muted); cursor: pointer; }
+.clip input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.clip:focus-within { outline: 2px solid #c99a41; border-radius: 6px; }
+.clip app-icon { width: 18px; height: 18px; }
+.send { display: grid; place-items: center; flex: none; width: 31px; height: 31px; border-radius: 50%; background: linear-gradient(180deg, #d2a94e, #a47a24); color: #fff; }
+.send:disabled { opacity: 0.8; }
+.send svg { width: 16px; height: 16px; }

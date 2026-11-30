@@ -58,6 +58,14 @@ import { TranslatePipe } from '../../shared/pipes/translate.pipe';
                 <input type="time" [(ngModel)]="settings.workingHoursEnd" class="input-field" />
               </div>
             </div>
+            <div>
+              <label class="mb-1 block text-xs text-slate-500" for="tz">{{ 'settings.timezone' | t }}</label>
+              <select id="tz" [(ngModel)]="timezone" class="input-field">
+                @for (z of zones; track z) { <option [value]="z">{{ z }}</option> }
+              </select>
+            </div>
+            <button class="btn-primary !text-xs w-full" (click)="saveHours()" [disabled]="saving()">{{ 'finance.save' | t }}</button>
+            @if (hoursMsg()) { <p class="text-xs" [class.text-emerald-600]="hoursOk()" [class.text-red-600]="!hoursOk()">{{ hoursMsg() }}</p> }
           </div>
         </div>
         <div class="glass-card p-6">
@@ -80,6 +88,10 @@ export class SettingsComponent implements OnInit {
   private companyContext = inject(CompanyContextService);
   readonly i18n = inject(TranslationService);
 
+  readonly zones = [...new Set(['UTC', ...Intl.supportedValuesOf('timeZone')])];
+  timezone = 'UTC';
+  hoursMsg = signal('');
+  hoursOk = signal(true);
   settings = { workingHoursStart: '09:00', workingHoursEnd: '18:00', dailyPlanTime: '07:30' };
   aiSettings = { autonomyLevel: 'FULL_AUTONOMY', personality: 'PROFESSIONAL', businessContext: '' };
   businessProfile = { description: '', businessContext: '' };
@@ -91,6 +103,7 @@ export class SettingsComponent implements OnInit {
       next: (id) => {
         this.api.getCompany(id).subscribe({
           next: (company) => {
+            this.timezone = company.timezone ?? 'UTC';
             if (company.settings) Object.assign(this.settings, company.settings);
             if (company.aiSettings) Object.assign(this.aiSettings, company.aiSettings);
             this.businessProfile.description = company.description ?? '';
@@ -99,6 +112,23 @@ export class SettingsComponent implements OnInit {
         });
       },
     });
+  }
+
+  saveHours() {
+    const id = this.companyContext.companyId();
+    if (!id) return;
+    this.saving.set(true);
+    const { workingHoursStart, workingHoursEnd } = this.settings;
+    this.api.updateCompanySettings(id, { workingHoursStart, workingHoursEnd, timezone: this.timezone }).subscribe({
+      next: () => this.hoursDone(true),
+      error: () => this.hoursDone(false),
+    });
+  }
+
+  private hoursDone(ok: boolean) {
+    this.saving.set(false);
+    this.hoursOk.set(ok);
+    this.hoursMsg.set(this.i18n.t(ok ? 'settings.saved' : 'finance.error'));
   }
 
   saveBusinessProfile() {

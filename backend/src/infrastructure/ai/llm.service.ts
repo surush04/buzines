@@ -31,6 +31,26 @@ export class LlmService {
     return !!(this.openai || this.groq);
   }
 
+  private probed: { at: number; state: 'online' | 'error' } | null = null;
+
+  /** "Online" means the provider has just answered, not that a key is present. */
+  async probe(): Promise<{ state: 'online' | 'error' | 'limited'; provider: string }> {
+    const provider = this.activeProvider();
+    const client = provider === 'groq' ? this.groq : provider === 'openai' ? this.openai : null;
+    if (!client) return { state: 'limited', provider };
+    if (!this.probed || Date.now() - this.probed.at > 5 * 60_000) {
+      let state: 'online' | 'error' = 'online';
+      try {
+        await client.models.list({ timeout: 4000, maxRetries: 0 });
+      } catch (err) {
+        state = 'error';
+        this.logger.warn(`AI provider ${provider} is unreachable: ${err instanceof Error ? err.message : err}`);
+      }
+      this.probed = { at: Date.now(), state };
+    }
+    return { state: this.probed.state, provider };
+  }
+
   activeProvider(): 'openai' | 'groq' | 'none' {
     const preferred = this.configService.get<string>('ai.provider') ?? 'auto';
     if (preferred === 'groq' && this.groq) return 'groq';

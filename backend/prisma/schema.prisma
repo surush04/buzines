@@ -54,6 +54,13 @@ enum ProjectStatus {
   ON_HOLD
   COMPLETED
   CANCELLED
+  ARCHIVED
+}
+
+enum MarginMethod {
+  GROSS
+  OPERATING
+  NET
 }
 
 enum TaskStatus {
@@ -197,6 +204,8 @@ model User {
   verificationReviews VerificationReview[]
   workflowCreated WorkflowDefinition[] @relation("WorkflowCreator")
   memoriesEdited  BusinessMemory[] @relation("MemoryEditor")
+  assistantConversations AssistantConversation[]
+  pinnedProjects         PinnedProject[]
 
   @@map("users")
 }
@@ -255,8 +264,79 @@ model Company {
   aiOperations AiOperation[]
   jobRuns      JobRun[]
   idempotencyKeys IdempotencyKey[]
+  financePeriods         FinancePeriod[]
+  assistantConversations AssistantConversation[]
+  strategies             Strategy[]
+  strategyPlans          StrategyPlan[]
+  financePlans           FinancePlan[]
 
   @@map("companies")
+}
+
+/// Monthly revenue and expenses entered by the owner; profit and margin are derived.
+model FinancePeriod {
+  id           String   @id @default(uuid())
+  companyId    String   @map("company_id")
+  /// YYYY-MM
+  month        String
+  revenue      Float
+  expenses     Float
+  /// [{ name, amount }]; the part of expenses that is split by category
+  expenseItems Json     @default("[]") @map("expense_items")
+  /// Part of expenses; needed for the gross method
+  cogs         Float?
+  /// On top of expenses; needed for the net method
+  taxes        Float?
+  currency     String   @default("TJS")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, month])
+  @@map("finance_periods")
+}
+
+enum AssistantActionStatus {
+  PENDING
+  DONE
+  CANCELLED
+  FAILED
+}
+
+model AssistantConversation {
+  id         String   @id @default(uuid())
+  companyId  String   @map("company_id")
+  userId     String   @map("user_id")
+  /// Set for a dialogue about one strategy
+  strategyId String?  @map("strategy_id")
+  title      String
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  company  Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user     User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  strategy Strategy?          @relation(fields: [strategyId], references: [id], onDelete: Cascade)
+  messages AssistantMessage[]
+
+  @@index([companyId, userId, updatedAt])
+  @@map("assistant_conversations")
+}
+
+model AssistantMessage {
+  id             String                 @id @default(uuid())
+  conversationId String                 @map("conversation_id")
+  fromUser       Boolean                @map("from_user")
+  content        String
+  /// Proposed change; nothing is executed before the user confirms it
+  action         Json?
+  actionStatus   AssistantActionStatus? @map("action_status")
+  createdAt      DateTime               @default(now()) @map("created_at")
+
+  conversation AssistantConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@map("assistant_messages")
 }
 
 model CompanySettings {
@@ -269,6 +349,7 @@ model CompanySettings {
   reminderIntervalMin   Int      @default(120) @map("reminder_interval_min")
   followUpIntervalMin   Int      @default(60) @map("follow_up_interval_min")
   language              String   @default("en")
+  marginMethod        MarginMethod @default(OPERATING) @map("margin_method")
   createdAt             DateTime @default(now()) @map("created_at")
   updatedAt             DateTime @updatedAt @map("updated_at")
 
@@ -358,6 +439,10 @@ model Employee {
   skills       EmployeeSkill[]
   aiProfile    EmployeeAiProfile?
   taskAssignments TaskAssignment[]
+  ownedProjects      Project[]           @relation("ProjectOwner")
+  ownedStrategies    Strategy[]          @relation("StrategyOwner")
+  ownedGoals         CompanyGoal[]       @relation("GoalOwner")
+  ownedPlans         StrategyPlan[]      @relation("PlanOwner")
   dailyPlans   DailyPlan[]
   taskResponses TaskResponse[]
   messages     Message[]
@@ -418,6 +503,20 @@ model Project {
   status      ProjectStatus   @default(PLANNING)
   progress    Float           @default(0)
   healthScore Float           @default(100) @map("health_score")
+  goal            String?
+  expectedResult  String?         @map("expected_result")
+  ownerId         String?         @map("owner_id")
+  /// Employee ids
+  team            Json            @default("[]")
+  startDate       DateTime?       @map("start_date")
+  budget          Float?
+  kpi             String?
+  showOnPage      Boolean         @default(true) @map("show_on_page")
+  /// Assistant message the project was created from
+  sourceMessageId String?         @map("source_message_id")
+  planId          String?         @map("plan_id")
+  planOrder       Int             @default(0) @map("plan_order")
+  dependsOnId     String?         @map("depends_on_id")
   createdAt   DateTime        @default(now()) @map("created_at")
   updatedAt   DateTime        @updatedAt @map("updated_at")
 
@@ -425,8 +524,25 @@ model Project {
   department Department? @relation(fields: [departmentId], references: [id])
   tasks      Task[]
   directives AdminDirective[]
+  owner      Employee?        @relation("ProjectOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  pins       PinnedProject[]
+  plan       StrategyPlan?    @relation(fields: [planId], references: [id], onDelete: SetNull)
+  dependsOn  Project?         @relation("ProjectDependency", fields: [dependsOnId], references: [id], onDelete: SetNull)
+  dependents Project[]        @relation("ProjectDependency")
 
   @@map("projects")
+}
+
+model PinnedProject {
+  userId    String   @map("user_id")
+  projectId String   @map("project_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@id([userId, projectId])
+  @@map("pinned_projects")
 }
 
 model Task {
@@ -443,6 +559,8 @@ model Task {
   deadline        DateTime?
   completedAt     DateTime?    @map("completed_at")
   aiGenerated     Boolean      @default(false) @map("ai_generated")
+  /// Significance of the task in the project progress
+  weight         Int             @default(1)
   sortOrder       Int          @default(0) @map("sort_order")
   createdAt       DateTime     @default(now()) @map("created_at")
   updatedAt       DateTime     @updatedAt @map("updated_at")
@@ -674,6 +792,7 @@ model AdminDirective {
   projectId   String?         @map("project_id")
   tasksTotal  Int             @default(0) @map("tasks_total")
   tasksDone   Int             @default(0) @map("tasks_done")
+  showOnPage  Boolean         @default(true) @map("show_on_page")
   createdAt   DateTime        @default(now()) @map("created_at")
   updatedAt   DateTime        @updatedAt @map("updated_at")
 
@@ -691,12 +810,115 @@ model CompanyGoal {
   targetValue Float?   @map("target_value")
   unit        String?
   status      String   @default("ACTIVE")
+  strategyId     String?         @map("strategy_id")
+  expectedResult String?         @map("expected_result")
+  /// Where the actual value comes from
+  metric         GoalMetric      @default(MANUAL)
+  startValue     Float?          @map("start_value")
+  currentValue   Float?          @map("current_value")
+  deadline       DateTime?
+  ownerId        String?         @map("owner_id")
+  priority       ProjectPriority @default(MEDIUM)
+  /// Significance in the strategy progress
+  weight         Int             @default(2)
   createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime        @default(now()) @updatedAt @map("updated_at")
 
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  strategy  Strategy?      @relation(fields: [strategyId], references: [id], onDelete: SetNull)
+  owner     Employee?      @relation("GoalOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   decisions CeoDecision[]
+  plans     StrategyPlan[] @relation("GoalPlans")
+  kpis      EmployeeKpi[]
 
   @@map("company_goals")
+}
+
+enum StrategyStatus {
+  ACTIVE
+  COMPLETED
+  ARCHIVED
+}
+
+enum GoalMetric {
+  MANUAL
+  REVENUE
+  PROFIT
+  EXPENSES
+}
+
+enum PlanStatus {
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+model Strategy {
+  id            String          @id @default(uuid())
+  companyId     String          @map("company_id")
+  title         String
+  description   String?
+  direction     String?
+  desiredResult String?         @map("desired_result")
+  reason        String?
+  currentState  String?         @map("current_state")
+  plannedResult String?         @map("planned_result")
+  startDate     DateTime        @map("start_date")
+  endDate       DateTime        @map("end_date")
+  ownerId       String?         @map("owner_id")
+  priority      ProjectPriority @default(MEDIUM)
+  status        StrategyStatus  @default(ACTIVE)
+  isMain        Boolean         @default(false) @map("is_main")
+  createdAt     DateTime        @default(now()) @map("created_at")
+  updatedAt     DateTime        @updatedAt @map("updated_at")
+
+  company       Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  owner         Employee?               @relation("StrategyOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  goals         CompanyGoal[]
+  conversations AssistantConversation[]
+
+  @@index([companyId, status])
+  @@map("strategies")
+}
+
+model StrategyPlan {
+  id          String          @id @default(uuid())
+  companyId   String          @map("company_id")
+  title       String
+  description String?
+  startDate   DateTime        @map("start_date")
+  endDate     DateTime        @map("end_date")
+  ownerId     String?         @map("owner_id")
+  priority    ProjectPriority @default(MEDIUM)
+  status      PlanStatus      @default(ACTIVE)
+  sortOrder   Int             @default(0) @map("sort_order")
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
+
+  company  Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  owner    Employee?     @relation("PlanOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  goals    CompanyGoal[] @relation("GoalPlans")
+  projects Project[]
+
+  @@index([companyId])
+  @@map("strategy_plans")
+}
+
+/// Planned monthly figures, compared with FinancePeriod
+model FinancePlan {
+  id        String   @id @default(uuid())
+  companyId String   @map("company_id")
+  /// YYYY-MM
+  month     String
+  revenue   Float
+  expenses  Float
+  currency  String   @default("TJS")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, month])
+  @@map("finance_plans")
 }
 
 model EmployeeKpi {
@@ -708,9 +930,11 @@ model EmployeeKpi {
   factValue   Float?   @map("fact_value")
   unit        String?
   period      String   @default("month")
+  goalId     String?  @map("goal_id")
   createdAt   DateTime @default(now()) @map("created_at")
 
   company  Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  goal     CompanyGoal? @relation(fields: [goalId], references: [id], onDelete: SetNull)
   employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
 
   @@map("employee_kpis")

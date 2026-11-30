@@ -1,0 +1,69 @@
+<div class="shell">
+  <aside class="side" [class.open]="sidebarOpen()">
+    <a class="brand" routerLink="/commands" (click)="sidebarOpen.set(false)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 1c1 7.500 3.500 10 11 11-7.500 1-10 3.500-11 11-1-7.500-3.500-10-11-11 7.500-1 10-3.500 11-11z" /></svg>
+      CEO AI
+    </a>
+
+    <nav>
+      @for (item of navItems(); track item.path) {
+        <a [routerLink]="item.path" [queryParams]="item.query" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: !!item.query }" (click)="sidebarOpen.set(false)">
+          <app-icon [name]="item.icon" />
+          <span>{{ item.label }}</span>
+        </a>
+      }
+    </nav>
+
+    <div class="promo">
+      <p class="promo-title">CEO AI</p>
+      <p>{{ 'layout.promo' | t }}</p>
+      <svg viewBox="0 0 184 60" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="promo-gold" x1="0" x2="1"><stop offset="0" stop-color="#e8cf98" stop-opacity="0" /><stop offset="1" stop-color="#d8a94c" /></linearGradient>
+        </defs>
+        <path d="M0 58C40 58 50 30 84 36S140 46 184 4V60H0z" fill="url(#promo-gold)" opacity="0.16" />
+        <path d="M0 58C40 58 50 30 84 36S140 46 184 4" fill="none" stroke="url(#promo-gold)" stroke-width="1.5" />
+        <path d="M30 60C80 56 110 52 184 26" fill="none" stroke="url(#promo-gold)" stroke-width="1" opacity="0.6" />
+      </svg>
+    </div>
+
+    <div class="me">
+      @if (auth.user()?.avatarUrl; as src) {
+        <img class="avatar" [src]="src" alt="" />
+      } @else {
+        <span class="avatar">{{ initials() }}</span>
+      }
+      <div class="me-text">
+        <p class="me-name">{{ auth.user()?.firstName }} {{ auth.user()?.lastName }}</p>
+        <p class="me-role">{{ roleLabel() }}</p>
+      </div>
+      <button type="button" class="me-gear" [attr.aria-label]="'nav.more' | t" [attr.aria-expanded]="menuOpen()" (click)="menuOpen.set(!menuOpen())">
+        <app-icon name="gear" />
+      </button>
+      @if (menuOpen()) {
+        <div class="backdrop clear" (click)="menuOpen.set(false)"></div>
+        <div class="menu">
+          <app-language-switcher />
+          <a routerLink="/calendar" (click)="menuOpen.set(false); sidebarOpen.set(false)"><app-icon name="calendar" />{{ 'nav.calendar' | t }}</a>
+          <a routerLink="/os" (click)="menuOpen.set(false); sidebarOpen.set(false)"><app-icon name="star" />{{ 'nav.os' | t }}</a>
+          <button type="button" (click)="theme.toggle()"><app-icon name="moon" />{{ 'nav.theme' | t }}</button>
+          <button type="button" (click)="logout()"><app-icon name="logout" />{{ 'layout.logout' | t }}</button>
+        </div>
+      }
+    </div>
+  </aside>
+
+  @if (sidebarOpen()) {
+    <div class="backdrop" (click)="sidebarOpen.set(false)"></div>
+  }
+
+  <div class="content">
+    <header class="topbar">
+      <button type="button" [attr.aria-label]="'nav.more' | t" (click)="sidebarOpen.set(true)"><app-icon name="menu" /></button>
+      <b>CEO AI</b>
+    </header>
+    <main [class.home]="isHome()">
+      <router-outlet />
+    </main>
+  </div>
+</div>

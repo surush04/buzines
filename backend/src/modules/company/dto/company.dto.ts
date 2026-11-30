@@ -1,6 +1,7 @@
-import { IsString, IsOptional, IsArray, IsEnum, IsNumber, MinLength } from 'class-validator';
+import { ArrayMaxSize, IsBoolean, IsDateString, IsTimeZone, IsUUID, IsString, IsOptional, IsArray, IsEnum, IsIn, IsNumber, Matches, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { ProjectPriority, ProjectStatus } from '@prisma/client';
+import { MarginMethod, ProjectPriority, ProjectStatus } from '@prisma/client';
 
 export class CreateCompanyDto {
   @ApiProperty({ example: 'Acme Corp' })
@@ -100,7 +101,7 @@ export class CreateProjectDto {
   description?: string;
 
   @ApiProperty({ example: '2026-08-30T00:00:00.000Z' })
-  @IsString()
+  @IsDateString()
   deadline: string;
 
   @ApiPropertyOptional({ enum: ProjectPriority })
@@ -112,6 +113,64 @@ export class CreateProjectDto {
   @IsOptional()
   @IsString()
   departmentId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  goal?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  expectedResult?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  ownerId?: string;
+
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(100)
+  @IsUUID(undefined, { each: true })
+  team?: string[];
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsDateString()
+  startDate?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  budget?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  kpi?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  planId?: string;
+}
+
+export class UpdateProjectDto {
+  @ApiPropertyOptional({ enum: ProjectStatus })
+  @IsOptional()
+  @IsEnum(ProjectStatus)
+  status?: ProjectStatus;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  showOnPage?: boolean;
 }
 
 export class UpdateProjectStatusDto {
@@ -272,6 +331,59 @@ export class UpdateBusinessProfileDto {
   autonomyLevel?: string;
 }
 
+export class ExpenseItemDto {
+  @ApiProperty()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(60)
+  name: string;
+
+  @ApiProperty()
+  @IsNumber()
+  @Min(0)
+  amount: number;
+}
+
+export class FinancePeriodDto {
+  @ApiProperty({ example: '2026-10' })
+  @Matches(/^\d{4}-(0[1-9]|1[0-2])$/)
+  month: string;
+
+  @ApiProperty()
+  @IsNumber()
+  @Min(0)
+  revenue: number;
+
+  @ApiProperty()
+  @IsNumber()
+  @Min(0)
+  expenses: number;
+
+  @ApiPropertyOptional({ description: 'Cost of goods, part of expenses' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  cogs?: number;
+
+  @ApiPropertyOptional({ description: 'Taxes on top of expenses' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  taxes?: number;
+
+  @ApiPropertyOptional({ type: [ExpenseItemDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(30)
+  @ValidateNested({ each: true })
+  @Type(() => ExpenseItemDto)
+  expenseItems?: ExpenseItemDto[];
+
+  @ApiProperty({ enum: ['TJS', 'USD', 'RUB'] })
+  @IsIn(['TJS', 'USD', 'RUB'])
+  currency: string;
+}
+
 export class UpdateCompanySettingsDto {
   @ApiPropertyOptional({ example: '09:00' })
   @IsOptional()
@@ -292,4 +404,14 @@ export class UpdateCompanySettingsDto {
   @IsOptional()
   @IsString()
   language?: string;
+
+  @ApiPropertyOptional({ enum: MarginMethod })
+  @IsOptional()
+  @IsEnum(MarginMethod)
+  marginMethod?: MarginMethod;
+
+  @ApiPropertyOptional({ example: 'Asia/Dushanbe' })
+  @IsOptional()
+  @IsTimeZone()
+  timezone?: string;
 }

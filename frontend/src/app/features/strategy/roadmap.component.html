@@ -1,0 +1,74 @@
+<header>
+  <app-icon class="lead" name="roadmap" />
+  <h2>{{ 'st.roadmap' | t }}</h2>
+  <button type="button" class="add" (click)="addPlan.emit()">+ {{ 'st.plan' | t }}</button>
+  <div class="tabs" role="group">
+    @for (z of zooms; track z) {
+      <button type="button" [class.on]="zoom() === z" [attr.aria-pressed]="zoom() === z" (click)="zoom.set(z)">{{ 'dash.period.' + z | t }}</button>
+    }
+  </div>
+</header>
+
+<div class="scroll">
+  <div class="sheet">
+    <div class="row top">
+      <div class="name">{{ 'st.planProject' | t }}</div>
+      <div class="progress">{{ 'ceoChat.progress' | t }}</div>
+      <div class="lane heads">
+        @for (c of columns(); track $index) { <span [class.now]="$index === currentColumn()">{{ c }}</span> }
+      </div>
+    </div>
+
+    <div class="rows">
+      @if (todayLeft() !== null) {
+        <div class="today-layer"><div class="today" [style.left.%]="todayLeft()"><b>{{ 'st.today' | t }}</b></div></div>
+      }
+      @for (plan of plans(); track plan.id) {
+        <div class="row plan">
+          <div class="name">
+            <button type="button" class="arrow" [class.shut]="closed().includes(plan.id)" [attr.aria-expanded]="!closed().includes(plan.id)" [attr.aria-label]="plan.title" (click)="toggle(plan.id)"><app-icon name="chevron" /></button>
+            <button type="button" class="title" [title]="plan.title" (click)="editPlan.emit(plan)">{{ 'st.planPrefix' | t }} {{ plan.title }}</button>
+            <span class="tools">
+              <button type="button" [attr.aria-label]="'st.up' | t" (click)="move.emit({ kind: 'plan', planId: plan.id, id: plan.id, by: -1 })">↑</button>
+              <button type="button" [attr.aria-label]="'st.down' | t" (click)="move.emit({ kind: 'plan', planId: plan.id, id: plan.id, by: 1 })">↓</button>
+              <button type="button" [attr.aria-label]="'st.addProject' | t" [title]="'st.addProject' | t" (click)="addProject.emit(plan)">+</button>
+            </span>
+          </div>
+          <div class="progress"><b>{{ plan.progress === null ? '—' : plan.progress + '%' }}</b><i><u [style.width.%]="plan.progress ?? 0"></u></i></div>
+          <div class="lane">
+            @for (c of columns(); track $index) { <span></span> }
+            @if (bar('plan', plan.id, plan.startDate, plan.endDate); as b) {
+              <div class="bar main" [class.late]="plan.late" [style.left.%]="b.left" [style.width.%]="b.width" [title]="plan.title + ': ' + period(plan.startDate, plan.endDate)" (pointerdown)="onDown($event, 'plan', plan)"></div>
+            }
+          </div>
+        </div>
+        @if (!closed().includes(plan.id)) {
+          @for (p of plan.projects; track p.id) {
+            <div class="row">
+              <div class="name sub">
+                <app-icon name="folder" />
+                <button type="button" class="title" [title]="p.name" (click)="editProject.emit(p)">{{ 'st.projectPrefix' | t }} {{ p.name }}</button>
+                @if (p.dependsOnId) { <small [class.bad]="conflict(p)" [title]="('st.dependsOn' | t) + ': ' + dependency(p)">⟵</small> }
+                <span class="tools">
+                  <button type="button" [attr.aria-label]="'st.up' | t" (click)="move.emit({ kind: 'project', planId: plan.id, id: p.id, by: -1 })">↑</button>
+                  <button type="button" [attr.aria-label]="'st.down' | t" (click)="move.emit({ kind: 'project', planId: plan.id, id: p.id, by: 1 })">↓</button>
+                </span>
+              </div>
+              <div class="progress"><b>{{ p.progress }}%</b><i><u [style.width.%]="p.progress"></u></i></div>
+              <div class="lane">
+                @for (c of columns(); track $index) { <span></span> }
+                @if (bar('project', p.id, p.startDate, p.deadline); as b) {
+                  <div class="bar" [class.late]="p.late || conflict(p)" [style.left.%]="b.left" [style.width.%]="b.width" [title]="p.name + ': ' + period(p.startDate, p.deadline)" (pointerdown)="onDown($event, 'project', p)"></div>
+                }
+              </div>
+            </div>
+          } @empty {
+            <div class="row"><button type="button" class="none" (click)="addProject.emit(plan)">+ {{ 'st.addProject' | t }}</button></div>
+          }
+        }
+      } @empty {
+        <p class="empty">{{ 'st.noPlans' | t }}</p>
+      }
+    </div>
+  </div>
+</div>

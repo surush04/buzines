@@ -1,0 +1,182 @@
+<div class="page">
+  <section class="left">
+    <header class="head">
+      <div class="hello">
+        <h1>{{ greeting() }}{{ userName() ? ', ' + userName() : '' }} <span aria-hidden="true">👋</span></h1>
+        <p>{{ summary() }}</p>
+      </div>
+      <div class="bell-wrap">
+        <button type="button" class="bell" [attr.aria-label]="'home.notifications' | t" [attr.aria-expanded]="bellOpen()" (click)="bellOpen.set(!bellOpen())">
+          <app-icon name="bell" />
+          @if (urgent()) { <i></i> }
+        </button>
+        @if (bellOpen()) {
+          <div class="backdrop" (click)="bellOpen.set(false)"></div>
+          <div class="pop wide"><app-alert-list [alerts]="data()?.alerts ?? []" /></div>
+        }
+      </div>
+      <p class="clock" [title]="clockZone()">{{ dateText() }}<br />{{ timeText() }}</p>
+    </header>
+
+    @if (stale()) { <p class="warnline" role="status">⚠ {{ 'home.refreshFailed' | t }}@if (data(); as d) { {{ ' ' }}({{ d.generatedAt | date: 'dd.MM HH:mm' }}) }</p> }
+    @if (error()) { <p class="warnline danger" role="alert">{{ error() }}</p> }
+    @if (notice()) { <p class="warnline" role="status">{{ notice() }}</p> }
+
+    @if (data(); as d) {
+      <app-finance-cards [finance]="d.finance" [period]="period()" (periodChange)="selectPeriod($event)" />
+
+      <div class="bar-title">
+        <app-icon name="folder" />
+        <h2>{{ 'home.projects' | t }} <span>({{ cards().length }})</span></h2>
+        <button type="button" class="new" (click)="creating.set(true)"><app-icon name="plus" />{{ 'home.newProject' | t }}</button>
+      </div>
+      <div class="filters" role="group">
+        @for (f of filters; track f) {
+          <button type="button" [class.on]="filter() === f" [attr.aria-pressed]="filter() === f" (click)="filter.set(f)">{{ 'home.filter.' + f | t }} ({{ count(f) }})</button>
+        }
+      </div>
+
+      <div class="grid">
+        @for (p of cards(); track p.id) {
+          <article class="card" [class.pinned]="p.pinned">
+            @if (p.pinned) { <span class="pin-badge"><app-icon name="pin" /></span> }
+            <div class="aside">
+              <span class="tile" [class.alert]="icon(p.name).alert"><app-icon [name]="icon(p.name).icon" /></span>
+              <b>{{ p.progress }}%</b>
+            </div>
+            <div class="main">
+              <div class="top">
+                <h3><button type="button" [title]="p.name" (click)="selectedId.set(p.id)">{{ p.name }}</button></h3>
+                <span class="status" [class]="tone(p)">{{ 'home.st.' + p.status | t }}</span>
+                <div class="menu-wrap">
+                  <button type="button" class="dots" [attr.aria-label]="'nav.more' | t" [attr.aria-expanded]="menuId() === p.id" (click)="menuId.set(menuId() === p.id ? null : p.id)"><i></i><i></i><i></i></button>
+                  @if (menuId() === p.id) {
+                    <div class="backdrop" (click)="menuId.set(null)"></div>
+                    <div class="pop" (click)="menuId.set(null)">
+                      <button type="button" (click)="selectedId.set(p.id)">{{ 'home.details' | t }}</button>
+                      <button type="button" (click)="togglePin(p)">{{ (p.pinned ? 'home.unpin' : 'home.pin') | t }}</button>
+                      @if (p.status === 'paused') {
+                        <button type="button" (click)="setStatus(p, 'ACTIVE')">{{ 'home.resume' | t }}</button>
+                      } @else if (p.status !== 'done' && p.status !== 'archived' && p.status !== 'cancelled') {
+                        <button type="button" (click)="setStatus(p, 'ON_HOLD')">{{ 'home.pause' | t }}</button>
+                      }
+                      <button type="button" (click)="toggleVisibility(p)">{{ (p.showOnPage ? 'ceoChat.hideFromPage' : 'ceoChat.addToPage') | t }}</button>
+                      @if (p.status === 'archived' || p.status === 'cancelled') {
+                        <button type="button" (click)="setStatus(p, 'ACTIVE')">{{ 'home.restore' | t }}</button>
+                      } @else {
+                        <button type="button" (click)="setStatus(p, 'ARCHIVED')">{{ 'home.archive' | t }}</button>
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
+              <p class="desc" [title]="p.goal ?? p.description ?? ''">{{ p.goal || p.description }}</p>
+              <div class="track" role="progressbar" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="p.progress"><div [style.width.%]="p.progress"></div></div>
+              <div class="stats">
+                <p><app-icon name="checkSquare" /><span>{{ p.stats.done }}/{{ p.stats.total }}<small>{{ 'home.tasks' | t }}</small></span></p>
+                <p><app-icon name="check" /><span>{{ p.stats.verified }}/{{ p.stats.reports }}<small>{{ 'home.verified' | t }}</small></span></p>
+                <p [class.danger]="p.stats.overdue"><app-icon name="warn" /><span>{{ p.stats.overdue }}<small>{{ 'home.overdue' | t }}</small></span></p>
+              </div>
+              <p class="owner">{{ 'rec.responsible' | t }}: {{ p.owner ?? ('rec.nobody' | t) }}</p>
+            </div>
+          </article>
+        } @empty {
+          <p class="empty">{{ 'home.empty' | t }}@if (filter() === 'page' && hiddenCount()) { <br />{{ 'home.hidden' | t: { count: hiddenCount() } }} }</p>
+        }
+      </div>
+
+      @if (recommendation(); as r) {
+        <aside class="rec">
+          <span class="tile star"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 1c1 7.500 3.500 10 11 11-7.500 1-10 3.500-11 11-1-7.500-3.500-10-11-11 7.500-1 10-3.500 11-11z" /></svg></span>
+          <div class="rec-text">
+            <b>{{ 'home.recTitle' | t }}</b>
+            <p>{{ 'rec.problem.' + r.code | t: r.params }} {{ 'rec.action.' + r.code | t: r.params }}</p>
+            <p class="muted">
+              {{ 'rec.evidence.' + r.code | t: r.params }} {{ 'rec.responsible' | t }}: {{ r.responsible ?? ('rec.nobody' | t) }} · {{ 'rec.due' | t }}: {{ r.due | date: 'dd.MM.yyyy' }} ·
+              {{ 'rec.expected' | t }}: {{ r.expectedProgress !== null ? ('rec.toProgress' | t: { percent: r.expectedProgress }) : ('rec.result.' + r.code | t) }}
+            </p>
+          </div>
+          <div class="rec-actions">
+            @if (r.code === 'overdueTask' || r.code === 'blockedTask') {
+              <button type="button" class="dark" (click)="remind()"><app-icon name="bell" />{{ 'ceoChat.remind' | t }}</button>
+            }
+            @if (r.projectId) {
+              <button type="button" class="more" (click)="openRecommended(r.projectId)">{{ 'home.details' | t }}<app-icon name="arrow" /></button>
+            } @else {
+              <a class="more" [routerLink]="r.link.split('?')[0]">{{ 'home.details' | t }}<app-icon name="arrow" /></a>
+            }
+          </div>
+        </aside>
+      }
+    }
+  </section>
+
+  <app-ceo-chat
+    [userName]="userName()"
+    [ai]="data()?.ai ?? null"
+    [offline]="stale()"
+    [projects]="projects()"
+    [recommendations]="data()?.recommendations ?? []"
+    (changed)="load()"
+    (togglePin)="togglePin($event)"
+    (setVisibility)="toggleVisibility($event)"
+    (remind)="remind()"
+  />
+</div>
+
+@if (selected(); as p) {
+  <div class="modal-back" (click)="selectedId.set(null)"></div>
+  <div class="modal" role="dialog" aria-modal="true" [attr.aria-label]="p.name">
+    <header>
+      <h2>{{ p.name }}</h2>
+      <button type="button" [attr.aria-label]="'home.close' | t" (click)="selectedId.set(null)"><app-icon name="close" /></button>
+    </header>
+    @if (p.description) { <p class="modal-desc">{{ p.description }}</p> }
+    <dl>
+      @if (p.goal && p.goal !== p.description) { <dt>{{ 'project.goal' | t }}</dt><dd>{{ p.goal }}</dd> }
+      @if (p.kpi) { <dt>KPI</dt><dd>{{ p.kpi }}</dd> }
+      <dt>{{ 'rec.responsible' | t }}</dt><dd>{{ p.owner ?? ('rec.nobody' | t) }}</dd>
+      <dt>{{ 'project.deadline' | t }}</dt><dd>{{ p.deadline | date: 'dd.MM.yyyy' }}</dd>
+      @if (p.budget !== null) { <dt>{{ 'project.budget' | t }}</dt><dd>{{ p.budget }}</dd> }
+      @if (p.sourceMessageId) { <dt>{{ 'project.source' | t }}</dt><dd>CEO AI</dd> }
+      <dt>{{ 'project.status' | t }}</dt>
+      <dd>
+        <select class="status-select" [ngModel]="p.storedStatus" (ngModelChange)="setStatus(p, $event)" [attr.aria-label]="'project.status' | t">
+          @for (s of statuses; track s) { <option [value]="s">{{ 'project.st.' + s | t }}</option> }
+        </select>
+      </dd>
+    </dl>
+    <div class="modal-actions">
+      <button type="button" (click)="togglePin(p)">{{ (p.pinned ? 'home.unpin' : 'home.pin') | t }}</button>
+      <button type="button" (click)="toggleVisibility(p)">{{ (p.showOnPage ? 'ceoChat.hideFromPage' : 'ceoChat.addToPage') | t }}</button>
+      <button type="button" [disabled]="breaking()" (click)="breakDown(p.id)">{{ (breaking() ? 'projects.aiWorking' : 'projects.aiAssign') | t }}</button>
+    </div>
+    @if (error()) { <p class="danger" role="alert">{{ error() }}</p> }
+    <ul>
+      @for (task of p.tasks; track task.id) {
+        <li>
+          <div>
+            <p>{{ task.title }}</p>
+            <small>@if (task.deadline) { {{ task.deadline | date: 'dd.MM.yyyy' }} · }{{ 'project.weight' | t }}: {{ task.weight }}</small>
+          </div>
+          @if (task.assignee) { <span>→ {{ task.assignee }}</span> }
+          <span class="status" [class]="taskTone(task.status)">{{ 'status.task.' + task.status | t }}</span>
+          <button type="button" class="danger" [attr.aria-label]="'commands.deleteTask' | t" [disabled]="deletingTaskId() === task.id" (click)="deleteTask(task.id)"><app-icon name="trash" /></button>
+        </li>
+      } @empty {
+        <li>{{ 'home.noTasks' | t }}</li>
+      }
+    </ul>
+  </div>
+}
+
+@if (creating()) {
+  <div class="modal-back" (click)="creating.set(false)"></div>
+  <div class="modal" role="dialog" aria-modal="true" [attr.aria-label]="'home.newProject' | t">
+    <header>
+      <h2>{{ 'home.newProject' | t }}</h2>
+      <button type="button" [attr.aria-label]="'home.close' | t" (click)="creating.set(false)"><app-icon name="close" /></button>
+    </header>
+    <app-project-form class="form" (created)="onCreated($event)" (cancelled)="creating.set(false)" />
+  </div>
+}

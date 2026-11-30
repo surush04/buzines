@@ -3,8 +3,10 @@ import {
   NotFoundException,
   ForbiddenException,
   ConflictException,
+  BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import { profitOf } from '../dashboard/overview';
 import {
   CreateCompanyDto,
   CreateDepartmentDto,
@@ -14,6 +16,8 @@ import {
   UpdateCompanySettingsDto,
   OnboardingDto,
   UpdateBusinessProfileDto,
+  FinancePeriodDto,
+  UpdateProjectDto,
 } from './dto/company.dto';
 import { ProjectStatus, UserRole } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
@@ -163,7 +167,16 @@ export class CompanyService {
 
   async createProject(companyId: string, userId: string, dto: CreateProjectDto) {
     await this.verifyOwnership(companyId, userId);
-    return this.prisma.project.create({
+    const people = [...new Set([dto.ownerId, ...(dto.team ?? [])].filter((id): id is string => !!id))];
+    const known = await this.prisma.employee.count({ where: { companyId, id: { in: people } } });
+    if (known !== people.length) throw new BadRequestException('Unknown employee');
+    if (dto.planId && !(await this.prisma.strategyPlan.count({ where: { id: dto.planId, companyId } }))) {
+      throw new BadRequestException('Unknown plan');
+    }
+    if (dto.startDate && new Date(dto.startDate) > new Date(dto.deadline)) {
+      throw new BadRequestException('Start date is after the deadline');
+    }
+    const project = await this.prisma.project.create({
       data: {
         name: dto.name,
         description: dto.description,
@@ -172,8 +185,49 @@ export class CompanyService {
         departmentId: dto.departmentId,
         companyId,
         status: ProjectStatus.PLANNING,
+        goal: dto.goal,
+        expectedResult: dto.expectedResult,
+        ownerId: dto.ownerId,
+        team: dto.team ?? [],
+        startDate: dto.startDate ? new Date(dto.startDate) : undefined,
+        budget: dto.budget,
+        kpi: dto.kpi,
+        planId: dto.planId,
       },
     });
+    await this.prisma.calendarEvent.create({
+      data: { companyId, title: project.name, type: 'DEADLINE', startAt: project.deadline, projectId: project.id },
+    });
+    return project;
+  }
+
+  async updateProject(companyId: string, userId: string, projectId: string, dto: UpdateProjectDto) {
+    await this.verifyOwnership(companyId, userId);
+    const { count } = await this.prisma.project.updateMany({
+      where: { id: projectId, companyId },
+      data: { status: dto.status, showOnPage: dto.showOnPage },
+    });
+    if (!count) throw new NotFoundException('Project not found');
+    if (dto.showOnPage !== undefined) {
+      await this.prisma.adminDirective.updateMany({ where: { projectId, companyId }, data: { showOnPage: dto.showOnPage } });
+    }
+    return this.prisma.project.findUnique({ where: { id: projectId } });
+  }
+
+  async setPin(companyId: string, userId: string, projectId: string, pinned: boolean) {
+    await this.verifyOwnership(companyId, userId);
+    const project = await this.prisma.project.findFirst({ where: { id: projectId, companyId }, select: { id: true } });
+    if (!project) throw new NotFoundException('Project not found');
+    if (pinned) {
+      await this.prisma.pinnedProject.upsert({
+        where: { userId_projectId: { userId, projectId } },
+        create: { userId, projectId },
+        update: {},
+      });
+    } else {
+      await this.prisma.pinnedProject.deleteMany({ where: { userId, projectId } });
+    }
+    return { projectId, pinned };
   }
 
   async getProjects(companyId: string, userId: string) {
@@ -183,6 +237,9 @@ export class CompanyService {
       include: {
         _count: { select: { tasks: true } },
         department: { select: { id: true, name: true } },
+        tasks: {
+          select: { status: true, weight: true, deadline: true, completionReports: { select: { status: true } } },
+        },
       },
       orderBy: { deadline: 'asc' },
     });
@@ -194,9 +251,11 @@ export class CompanyService {
     dto: UpdateCompanySettingsDto,
   ) {
     await this.verifyOwnership(companyId, userId);
+    const { timezone, ...settings } = dto;
+    if (timezone) await this.prisma.company.update({ where: { id: companyId }, data: { timezone } });
     return this.prisma.companySettings.update({
       where: { companyId },
-      data: dto,
+      data: settings,
     });
   }
 
@@ -391,6 +450,44 @@ export class CompanyService {
     ]);
 
     return { reset: true, message: 'Маълумоти операативӣ тоза шуд. Бизнес профил ва коргарон боқӣ монданд.' };
+  }
+
+  async getFinance(companyId: string, userId: string) {
+    await this.verifyOwnership(companyId, userId);
+    const [settings, rows] = await Promise.all([
+      this.prisma.companySettings.findUnique({ where: { companyId }, select: { marginMethod: true } }),
+      this.prisma.financePeriod.findMany({ where: { companyId }, orderBy: { month: 'asc' } }),
+    ]);
+    const method = settings?.marginMethod ?? 'OPERATING';
+    return rows.map((row) => {
+      const profit = profitOf([row], method);
+      return { ...row, method, profit, margin: profit !== null && row.revenue ? (profit / row.revenue) * 100 : null };
+    });
+  }
+
+  async saveFinance(companyId: string, userId: string, dto: FinancePeriodDto) {
+    await this.verifyOwnership(companyId, userId);
+    const { month, expenseItems = [], cogs = null, taxes = null, ...rest } = dto;
+    if (cogs !== null && cogs > dto.expenses + 0.005) {
+      throw new BadRequestException('Cost of goods exceeds total expenses');
+    }
+    const split = expenseItems.reduce((sum, i) => sum + i.amount, 0);
+    if (split > dto.expenses + 0.005) {
+      throw new BadRequestException('Expense categories exceed total expenses');
+    }
+    const values = { ...rest, cogs, taxes, expenseItems: expenseItems.map(({ name, amount }) => ({ name, amount })) };
+    return this.prisma.financePeriod.upsert({
+      where: { companyId_month: { companyId, month } },
+      create: { companyId, month, ...values },
+      update: values,
+    });
+  }
+
+  async deleteFinance(companyId: string, userId: string, month: string) {
+    await this.verifyOwnership(companyId, userId);
+    const { count } = await this.prisma.financePeriod.deleteMany({ where: { companyId, month } });
+    if (!count) throw new NotFoundException('Finance period not found');
+    return { deleted: true, month };
   }
 
   private async verifyOwnership(companyId: string, userId: string) {

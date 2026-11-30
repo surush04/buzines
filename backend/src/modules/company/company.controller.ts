@@ -4,7 +4,9 @@ import {
   Post,
   Put,
   Body,
+  Delete,
   Param,
+  Patch,
   UseGuards,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
@@ -18,6 +20,8 @@ import {
   UpdateCompanySettingsDto,
   OnboardingDto,
   UpdateBusinessProfileDto,
+  FinancePeriodDto,
+  UpdateProjectDto,
 } from './dto/company.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -104,6 +108,58 @@ export class CompanyController {
   @ApiOperation({ summary: 'List projects' })
   listProjects(@Param('id') companyId: string, @User('sub') userId: string) {
     return this.companyService.getProjects(companyId, userId);
+  }
+
+  @Patch(':id/projects/:projectId')
+  @Roles(UserRole.COMPANY_OWNER, UserRole.MANAGER)
+  @ApiOperation({ summary: 'Change project status or its place on the home page' })
+  updateProject(
+    @Param('id') companyId: string,
+    @Param('projectId') projectId: string,
+    @User('sub') userId: string,
+    @Body() dto: UpdateProjectDto,
+  ) {
+    return this.companyService.updateProject(companyId, userId, projectId, dto);
+  }
+
+  @Put(':id/projects/:projectId/pin')
+  @ApiOperation({ summary: 'Pin a project for the current user' })
+  pin(@Param('id') companyId: string, @Param('projectId') projectId: string, @User('sub') userId: string) {
+    return this.companyService.setPin(companyId, userId, projectId, true);
+  }
+
+  @Delete(':id/projects/:projectId/pin')
+  unpin(@Param('id') companyId: string, @Param('projectId') projectId: string, @User('sub') userId: string) {
+    return this.companyService.setPin(companyId, userId, projectId, false);
+  }
+
+  @Get(':id/finance')
+  @Roles(UserRole.COMPANY_OWNER)
+  @ApiOperation({ summary: 'Monthly revenue and expenses' })
+  getFinance(@Param('id') companyId: string, @User('sub') userId: string) {
+    return this.companyService.getFinance(companyId, userId);
+  }
+
+  @Put(':id/finance')
+  @Roles(UserRole.COMPANY_OWNER)
+  @ApiOperation({ summary: 'Create or replace one month of finance data' })
+  saveFinance(
+    @Param('id') companyId: string,
+    @User('sub') userId: string,
+    @Body() dto: FinancePeriodDto,
+  ) {
+    return this.companyService.saveFinance(companyId, userId, dto);
+  }
+
+  @Delete(':id/finance/:month')
+  @Roles(UserRole.COMPANY_OWNER)
+  @ApiOperation({ summary: 'Delete one month of finance data' })
+  deleteFinance(
+    @Param('id') companyId: string,
+    @Param('month') month: string,
+    @User('sub') userId: string,
+  ) {
+    return this.companyService.deleteFinance(companyId, userId, month);
   }
 
   @Put(':id/settings')

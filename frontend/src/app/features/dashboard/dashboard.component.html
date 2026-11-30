@@ -1,0 +1,101 @@
+<header class="head">
+  <h1>{{ 'nav.analytics' | t }}</h1>
+  <div class="tabs" role="group">
+    @for (p of periods; track p) {
+      <button type="button" [class.on]="period() === p" [attr.aria-pressed]="period() === p" (click)="select(p)">{{ 'dash.period.' + p | t }}</button>
+    }
+  </div>
+</header>
+@if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+
+@if (data(); as d) {
+  @if (d.finance; as f) {
+    <div class="cards">
+      @for (c of cards(); track c.key) {
+        <a class="card" routerLink="/finance">
+          <p>{{ 'home.' + c.key | t }}</p>
+          <b>{{ c.value === null ? '—' : c.money ? (c.value | number: '1.0-0') + ' ' + f.currency : (c.value | number: '1.1-1') + '%' }}</b>
+          @if (c.change !== null) {
+            <small [class.down]="c.key === 'expenses' ? c.change > 0 : c.change < 0">{{ c.change > 0 ? '+' : '' }}{{ c.change | number: '1.1-1' }}{{ c.money ? '%' : ' ' + ('home.pp' | t) }}</small>
+          } @else {
+            <small class="muted">{{ 'dash.noCompare' | t }}</small>
+          }
+        </a>
+      }
+    </div>
+    <div class="two">
+      <section class="card">
+        <h2>{{ 'dash.dynamics' | t }} <span>{{ f.from }} – {{ f.to }}</span></h2>
+        <div class="chart">
+          @for (b of bars(); track b.month) {
+            <div class="col" [title]="b.month + ': ' + (b.revenue | number: '1.0-0') + ' / ' + (b.expenses | number: '1.0-0')">
+              <div class="pair"><i class="r" [style.height.%]="b.r"></i><i class="e" [style.height.%]="b.e"></i></div>
+              <small>{{ b.month.slice(2) }}</small>
+            </div>
+          }
+        </div>
+        <p class="legend"><i class="r"></i>{{ 'home.revenue' | t }}<i class="e"></i>{{ 'home.expenses' | t }}</p>
+      </section>
+      <section class="card">
+        <h2>{{ 'dash.categories' | t }}</h2>
+        @for (c of categories(); track c.name) {
+          <div class="cat">
+            <p><span>{{ c.name || ('dash.uncategorised' | t) }}</span><b>{{ c.amount | number: '1.0-0' }} {{ f.currency }} · {{ c.share | number: '1.0-0' }}%</b></p>
+            <div class="track"><div [style.width.%]="c.share"></div></div>
+          </div>
+        } @empty { <p class="muted">{{ 'finance.empty' | t }}</p> }
+      </section>
+    </div>
+  } @else {
+    <a class="card hint" routerLink="/finance">{{ 'alert.addFinance' | t }} →</a>
+  }
+
+  <div class="two">
+    <section class="card">
+      <h2>{{ 'home.projects' | t }}</h2>
+      <div class="tabs small" role="group">
+        @for (x of filters; track x) {
+          <button type="button" [class.on]="filter() === x" [attr.aria-pressed]="filter() === x" (click)="filter.set(x)">{{ 'dash.filter.' + x | t }} ({{ count(x) }})</button>
+        }
+      </div>
+      @for (p of projects(); track p.id) {
+        <a class="project" routerLink="/commands" [queryParams]="{ project: p.id }">
+          <p><span>{{ p.name }}</span><b>{{ p.progress }}%</b></p>
+          <div class="track"><div [style.width.%]="p.progress"></div></div>
+          <small [class.down]="p.problem">{{ p.deadline | date: 'dd.MM.yyyy' }} · {{ 'alert.overdue' | t: { count: p.overdue } }}</small>
+        </a>
+      } @empty { <p class="muted">{{ 'dash.noProjects' | t }}</p> }
+    </section>
+
+    <section class="card">
+      <h2>{{ 'dash.team' | t }} <span>{{ d.team.score === null ? '—' : d.team.score + '%' }}</span></h2>
+      <p class="muted">{{ 'dash.teamTasks' | t: { done: d.team.done, total: d.team.total, overdue: d.team.overdue } }}</p>
+      <h3>{{ 'company.departments' | t }}</h3>
+      @for (g of d.team.departments; track g.name) {
+        <div class="line"><span>{{ g.name ?? ('dash.noDepartment' | t) }} <small>({{ g.people }})</small></span><small>{{ g.done }}/{{ g.total }}</small><b>{{ g.score === null ? '—' : g.score + '%' }}</b></div>
+      } @empty { <p class="muted">{{ 'finance.empty' | t }}</p> }
+      <h3>{{ 'nav.employees' | t }}</h3>
+      @for (m of d.team.members; track m.id) {
+        <div class="line"><span>{{ m.name }}</span><small [class.down]="m.overdue > 0">{{ m.done }}/{{ m.total }}</small><b>{{ m.score === null ? '—' : m.score + '%' }}</b></div>
+      }
+    </section>
+  </div>
+
+  <div class="two">
+    <section class="card">
+      <h2>{{ 'dash.priority' | t }}</h2>
+      <app-alert-list [alerts]="d.alerts" />
+    </section>
+    <section class="card">
+      <h2>{{ 'home.recTitle' | t }}</h2>
+      @for (i of d.issues; track i.id) {
+        <div class="rec"><b>{{ i.title }}</b><p>{{ i.evidence }}</p></div>
+      }
+      @for (r of d.recommendations; track r.id) {
+        <div class="rec"><b>{{ r.title }}</b><p>{{ r.description }}</p></div>
+      }
+      @if (!d.issues.length && !d.recommendations.length) { <p class="muted">{{ 'dash.noRec' | t }}</p> }
+      <a class="ask" routerLink="/commands">{{ 'dash.askAi' | t }} →</a>
+    </section>
+  </div>
+}

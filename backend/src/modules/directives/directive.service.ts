@@ -8,6 +8,7 @@ import {
   NotificationChannel,
   NotificationType,
 } from '@prisma/client';
+import { refreshProject } from '../../common/project-progress';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationService } from '../../infrastructure/notifications/notification.service';
 import { BusinessContextService } from '../../infrastructure/ai/business-context.service';
@@ -35,7 +36,12 @@ export class DirectiveService {
   ) {}
 
   /** Admin gives one order — AI creates tasks and shows them in the employee app */
-  async createAndExecute(companyId: string, instruction: string, _notify = true) {
+  async createAndExecute(
+    companyId: string,
+    instruction: string,
+    _notify = true,
+    showOnPage = true,
+  ) {
     const company = await this.prisma.company.findUnique({
       where: { id: companyId },
       select: { onboardingDone: true, name: true },
@@ -50,6 +56,7 @@ export class DirectiveService {
       data: {
         companyId,
         instruction,
+        showOnPage,
         status: DirectiveStatus.RECEIVED,
       },
     });
@@ -77,6 +84,7 @@ export class DirectiveService {
           deadline,
           priority: ProjectPriority.HIGH,
           status: ProjectStatus.ACTIVE,
+          showOnPage,
         },
       });
 
@@ -138,6 +146,7 @@ export class DirectiveService {
           include: {
             tasks: {
               include: {
+                completionReports: { select: { status: true } },
                 assignments: {
                   include: {
                     employee: {
@@ -186,31 +195,7 @@ export class DirectiveService {
 
   /** Recalculate progress when tasks update */
   async refreshDirectiveProgress(projectId: string) {
-    const directive = await this.prisma.adminDirective.findFirst({
-      where: { projectId },
-    });
-    if (!directive) return;
-
-    const tasks = await this.prisma.task.findMany({
-      where: { projectId, parentTaskId: null },
-    });
-    const done = tasks.filter((t) => t.status === TaskStatus.COMPLETED).length;
-    const total = tasks.length || 1;
-    const progress = Math.round((done / total) * 100);
-
-    let status: DirectiveStatus = DirectiveStatus.IN_PROGRESS;
-    if (progress >= 100) status = DirectiveStatus.COMPLETED;
-    else if (progress > 0) status = DirectiveStatus.IN_PROGRESS;
-
-    await this.prisma.adminDirective.update({
-      where: { id: directive.id },
-      data: { tasksDone: done, tasksTotal: total, progress, status },
-    });
-
-    await this.prisma.project.update({
-      where: { id: projectId },
-      data: { progress, status: progress >= 100 ? ProjectStatus.COMPLETED : ProjectStatus.ACTIVE },
-    });
+    await refreshProject(this.prisma, projectId);
   }
 
   /** Follow-up: AI sends personalized messages for incomplete tasks */
@@ -268,6 +253,21 @@ export class DirectiveService {
     await this.refreshDirectiveProgress(task.projectId);
 
     return { deleted: true, taskId, title: task.title };
+  }
+
+  /** Show or hide a directive in the command list; tasks are not affected */
+  async setVisibility(directiveId: string, companyId: string, showOnPage: boolean) {
+    const { count } = await this.prisma.adminDirective.updateMany({
+      where: { id: directiveId, companyId },
+      data: { showOnPage },
+    });
+    if (!count) throw new NotFoundException('Фармон ёфт нашуд');
+
+    await this.prisma.project.updateMany({
+      where: { companyId, directives: { some: { id: directiveId } } },
+      data: { showOnPage },
+    });
+    return { directiveId, showOnPage };
   }
 
   /** Delete admin directive with its project and tasks */

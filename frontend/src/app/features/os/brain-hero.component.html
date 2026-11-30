@@ -1,0 +1,52 @@
+<svg class="waves" viewBox="0 0 1280 720" preserveAspectRatio="none" aria-hidden="true">
+  <defs>
+    <linearGradient id="wave-gold" x1="0" x2="1"><stop offset="0" stop-color="#f0c466" /><stop offset="0.5" stop-color="#e7a52a" /><stop offset="1" stop-color="#f4cf80" /></linearGradient>
+    <linearGradient id="wave-grey" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity="0.055" /><stop offset="1" stop-color="currentColor" stop-opacity="0" /></linearGradient>
+  </defs>
+  <path d="M760 230C900 130 960 60 1130 0H1280V260C1120 180 980 290 760 230z" fill="url(#wave-grey)" />
+  <path d="M0 690C120 600 200 690 300 610S420 520 520 570 700 640 830 520 1080 440 1280 480V720H0z" fill="url(#wave-grey)" />
+  <path d="M180 620C330 560 300 470 400 480S560 640 700 600 860 480 960 430" fill="none" stroke="currentColor" stroke-opacity="0.07" />
+  <path class="gold" d="M0 690C90 620 150 660 230 640S330 560 430 552 560 590 640 575" pathLength="100" />
+  <path class="gold" d="M830 205C920 130 930 110 1040 88S1180 10 1280 20" pathLength="100" />
+</svg>
+
+<div class="intro">
+  <h1>{{ 'os.brainTitle' | t }}</h1>
+  <p>{{ 'os.brainLead' | t }}</p>
+</div>
+
+<section class="panel streams">
+  <h2>{{ 'os.streams' | t }}</h2>
+  @for (s of streams; track s.key) {
+    <a [routerLink]="s.path" [queryParams]="s.tab ? { tab: s.tab } : {}">
+      <app-icon [name]="s.icon" />
+      <span>{{ 'brain.stream.' + s.key | t }}</span>
+    </a>
+  }
+</section>
+
+<app-ceo-brain class="brain" [paused]="data()?.paused ?? false" />
+
+<section class="panel state">
+  <header>
+    <h2>{{ 'brain.state' | t }}</h2>
+    <span class="online" [class.off]="data()?.paused"><i></i>{{ (data()?.paused ? 'os.paused' : 'os.online') | t }}</span>
+  </header>
+  <div class="gauge">
+    <i class="blob a"></i><i class="blob b"></i><i class="blob c"></i>
+    <div class="gauge-text">
+      <b>{{ overall() === null ? '—' : overall() + '%' }}</b>
+      <span>{{ 'brain.overall' | t }}</span>
+    </div>
+  </div>
+  @for (m of metrics(); track m.key) {
+    <div class="metric" [title]="'brain.hint.' + m.key | t">
+      <app-icon [name]="m.icon" />
+      <div>
+        <p>{{ 'brain.metric.' + m.key | t }}</p>
+        <div class="segments" role="progressbar" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="m.value"><div [style.width.%]="m.value ?? 0"></div></div>
+      </div>
+      <b>{{ m.value === null ? '—' : m.value + '%' }}</b>
+    </div>
+  }
+</section>

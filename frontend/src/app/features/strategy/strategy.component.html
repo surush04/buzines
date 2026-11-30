@@ -1,0 +1,334 @@
+<header class="head">
+  <div class="title">
+    <h1>{{ 'st.strategy' | t }}</h1>
+    <p>{{ 'st.lead' | t }}</p>
+  </div>
+  <label class="year">
+    <app-icon name="calendar" />
+    <select [ngModel]="data()?.year" (ngModelChange)="setYear($event)" [attr.aria-label]="'st.year' | t">
+      @for (y of data()?.years ?? []; track y) { <option [value]="y">{{ 'st.yearName' | t: { year: y } }}</option> }
+    </select>
+  </label>
+  <div class="bell-wrap">
+    <button type="button" class="bell" [attr.aria-label]="'home.notifications' | t" [attr.aria-expanded]="bellOpen()" (click)="bellOpen.set(!bellOpen())">
+      <app-icon name="bell" />
+      @if (problems().length || alerts().length) { <i></i> }
+    </button>
+    @if (bellOpen()) {
+      <div class="backdrop" (click)="bellOpen.set(false)"></div>
+      <div class="pop">
+        @for (f of problems(); track f.key) {
+          <button type="button" [class]="'note ' + f.level" (click)="openFinding(f)">{{ f.problem }}<small>{{ f.source }}</small></button>
+        }
+        <app-alert-list [alerts]="alerts()" />
+      </div>
+    }
+  </div>
+  <div class="ai">
+    <span class="logo"><svg viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" d="M32 5c2.6 16.6 10.4 24.4 27 27-16.6 2.6-24.4 10.4-27 27-2.6-16.6-10.4-24.4-27-27 16.6-2.6 24.4-10.4 27-27z" /></svg><i [class]="aiState() ?? ''"></i></span>
+    <div><b>CEO AI</b>@if (aiState(); as s) { <small [title]="s === 'busy' ? '' : ('ai.hint.' + s | t)">{{ (s === 'busy' ? 'st.processing' : 'ai.state.' + s) | t }}</small> }</div>
+  </div>
+</header>
+
+@if (failed()) { <p class="error" role="alert">{{ failed() }}</p> }
+
+@if (data(); as d) {
+  <section class="banner">
+    <span class="round"><app-icon name="target" /></span>
+    <div class="what"><b>{{ 'st.companyStrategy' | t }}</b><small>{{ 'st.mainDirection' | t }}</small></div>
+    @if (d.main; as main) {
+      <div class="main">
+        <p class="goal">{{ main.title }}
+          <button type="button" [attr.aria-label]="'st.edit' | t" [title]="'st.edit' | t" (click)="openModal({ kind: 'strategy', item: strategyById(main.id) })"><app-icon name="pencil" /></button>
+        </p>
+        <button type="button" class="bar" [title]="'st.analytics' | t" (click)="openModal({ kind: 'analytics' })">
+          <span role="progressbar" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="main.progress"><i [style.width.%]="main.progress ?? 0"></i></span>
+          <b>{{ main.progress === null ? '—' : main.progress + '%' }}</b>
+        </button>
+      </div>
+    } @else {
+      <div class="main"><p class="goal">{{ 'st.noStrategy' | t }}</p><button type="button" class="start" (click)="openModal({ kind: 'strategy', item: null })">+ {{ 'st.add' | t }}</button></div>
+    }
+    <svg class="mountain" viewBox="0 0 250 104" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
+      <defs>
+        <linearGradient id="st-rock" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#f2cf85" /><stop offset="0.28" stop-color="#8d6a33" /><stop offset="0.6" stop-color="#37302a" /><stop offset="1" stop-color="#17181b" /></linearGradient>
+        <radialGradient id="st-sun" cx="0.6" cy="0.3" r="0.5"><stop offset="0" stop-color="#e9b24c" stop-opacity="0.35" /><stop offset="1" stop-color="#e9b24c" stop-opacity="0" /></radialGradient>
+      </defs>
+      <rect width="250" height="104" fill="url(#st-sun)" />
+      <path d="M0 104 34 84 58 88 86 62 100 66 122 38 134 40 147 24 156 30 170 34 184 52 200 56 222 78 250 88V104z" fill="url(#st-rock)" />
+      <path d="M147 24 140 48 150 58 138 78 146 104H100L112 80 104 72 122 38 134 40z" fill="#f3d899" opacity="0.2" />
+      <path d="M147 24 156 30 170 34 184 52 172 60 178 80 164 88 170 104H146L154 82 148 62z" fill="#000" opacity="0.36" />
+      <path d="M86 62 78 84 90 92 70 104H0L34 84 58 88z" fill="#000" opacity="0.28" />
+      <path d="M147 25V4" stroke="#d9b565" stroke-width="1.5" />
+      <path d="M147.500 5C153 2 158 9 166 5V15C158 19 153 12 147.500 15z" fill="#f0bd4b" />
+    </svg>
+  </section>
+
+  <div class="chain">
+    @for (c of chain(); track c.list; let first = $first) {
+      @if (!first) { <app-icon class="to" name="arrow" /> }
+      <button type="button" [class.on]="first" (click)="openChain(c.list)"><app-icon [name]="c.icon" /><b>{{ c.title | t }}</b><small>{{ c.text }}</small></button>
+    }
+  </div>
+
+  <div class="grid">
+    <section class="strategies">
+      <div class="card">
+        <header><app-icon name="target" /><h2>{{ 'st.strategy' | t }}</h2></header>
+        <ul>
+          @for (s of d.strategies; track s.id) {
+            <li [class.on]="s.id === d.selectedId">
+              <button type="button" class="pick" [title]="(s.description ?? s.title) + ' · ' + (s.startDate | date: 'dd.MM.yyyy') + ' – ' + (s.endDate | date: 'dd.MM.yyyy')" (click)="select(s.id)">
+                <i></i>
+                <span><b>{{ s.title }}</b><small>{{ (s.isMain ? 'st.mainStrategy' : 'projects.priority.' + s.priority.toLowerCase()) | t }} · {{ s.progress === null ? '—' : s.progress + '%' }}</small></span>
+              </button>
+              <button type="button" class="kebab" [attr.aria-label]="'nav.more' | t" [attr.aria-expanded]="menuId() === s.id" (click)="menuId.set(menuId() === s.id ? null : s.id)">⋮</button>
+              @if (menuId() === s.id) {
+                <div class="backdrop" (click)="menuId.set(null)"></div>
+                <div class="pop menu">
+                  <button type="button" (click)="openModal({ kind: 'strategy', item: s })">{{ 'st.editShort' | t }}</button>
+                  @if (!s.isMain) { <button type="button" (click)="makeMain(s)">{{ 'st.makeMain' | t }}</button> }
+                  <button type="button" (click)="duplicate(s)">{{ 'st.duplicate' | t }}</button>
+                  <label>{{ 'project.priority' | t }}
+                    <select [ngModel]="s.priority" (ngModelChange)="setPriority(s, $event)">@for (p of priorities; track p) { <option [value]="p">{{ 'projects.priority.' + p.toLowerCase() | t }}</option> }</select>
+                  </label>
+                  <label>{{ 'rec.responsible' | t }}
+                    <select [ngModel]="s.ownerId ?? ''" (ngModelChange)="setOwner(s, $event)"><option value="">—</option>@for (e of d.employees; track e.id) { <option [value]="e.id">{{ e.name }}</option> }</select>
+                  </label>
+                  <button type="button" (click)="archive(s)">{{ 'home.archive' | t }}</button>
+                  <button type="button" class="bad" (click)="removeStrategy(s)">{{ 'commands.delete' | t }}</button>
+                </div>
+              }
+            </li>
+          } @empty { <li class="muted">{{ 'st.noStrategy' | t }}</li> }
+        </ul>
+      </div>
+      <button type="button" class="add" (click)="openModal({ kind: 'strategy', item: null })"><b>+</b>{{ 'st.add' | t }}</button>
+    </section>
+
+    <section class="card goals">
+      <header>
+        <app-icon name="target" /><h2>{{ 'st.goalsOf' | t }}</h2>
+        @if (d.selectedId) { <button type="button" class="plus" [title]="'st.createGoal' | t" [attr.aria-label]="'st.createGoal' | t" (click)="openModal({ kind: 'goal', item: null })">+</button> }
+      </header>
+      <ul>
+        @for (g of d.goals; track g.id) {
+          <li>
+            <button type="button" (click)="viewGoal(g.id)" [title]="g.owner ?? ''">
+              <app-icon [name]="icon(g.title).icon" /><span>{{ g.title }}</span>
+              <i class="track"><u [style.width.%]="g.measure.progress ?? 0"></u></i>
+              <b>{{ g.measure.progress === null ? '—' : g.measure.progress + '%' }}</b>
+            </button>
+          </li>
+        } @empty { <li class="muted">{{ 'st.noGoals' | t }}@if (d.selectedId) { <button type="button" class="link" (click)="openModal({ kind: 'goal', item: null })">{{ 'st.createGoal' | t }}</button> }</li> }
+      </ul>
+    </section>
+
+    <app-kpi-panel class="kpi" [data]="d.kpi" (periodChange)="setPeriod($event)" (editPlan)="openFinancePlan()" />
+
+    <app-strategy-ai class="ai-panel" [strategyId]="d.selectedId" [findings]="d.findings" (open)="openFinding($event)" (createTasks)="openTasks($event)" (changed)="load()" (busyChange)="aiBusy.set($event)" />
+
+    <app-roadmap
+      class="map"
+      [plans]="d.plans"
+      [year]="d.year"
+      [today]="d.today"
+      (editPlan)="openModal({ kind: 'plan', item: $event })"
+      (editProject)="openModal({ kind: 'project', item: $event })"
+      (addPlan)="d.goals.length ? openModal({ kind: 'plan', item: null }) : failed.set(i18n.t('st.needGoal'))"
+      (addProject)="openAddProject($event)"
+      (move)="move($event)"
+      (changeDates)="changeDates($event)"
+    />
+  </div>
+}
+
+@if (modal(); as m) {
+  <div class="modal-back" (click)="close()"></div>
+  <div class="modal" role="dialog" aria-modal="true">
+    <button type="button" class="x" [attr.aria-label]="'home.close' | t" (click)="close()"><app-icon name="close" /></button>
+    @switch (m.kind) {
+      @case ('strategy') {
+        <h3>{{ (m.item ? 'st.edit' : 'st.add') | t }}</h3>
+        @if (!m.item) {
+          <div class="draft">
+            <textarea class="input-field" rows="2" [ngModel]="draftText()" (ngModelChange)="draftText.set($event)" [placeholder]="'st.draftHint' | t" [attr.aria-label]="'st.draftHint' | t"></textarea>
+            <div>
+              <button type="button" class="btn-secondary !py-1.5 !text-xs" [disabled]="saving() || draftText().trim().length < 3" (click)="draft()">✦ {{ 'st.draft' | t }}</button>
+              <label class="btn-secondary !py-1.5 !text-xs file"><input type="file" accept=".txt,.md" (change)="draftFile($event)" />{{ 'st.upload' | t }}</label>
+            </div>
+            @for (g of draftGoals(); track $index) { <label class="check"><input type="checkbox" [checked]="g.on" (change)="toggleDraftGoal($index)" />{{ 'st.goal' | t }}: {{ g.title }}</label> }
+          </div>
+        }
+        <app-entity-form [fields]="fields()" [initial]="initial()" [busy]="saving()" [error]="formError()" (saved)="save($event)" (cancelled)="close()" />
+      }
+      @case ('goal') {
+        <h3>{{ (m.item ? 'st.editGoal' : 'st.createGoal') | t }}</h3>
+        <p class="muted small">{{ 'st.goalHint' | t }}</p>
+        @if (!m.item && data()!.unlinkedGoals.length) {
+          <div class="draft">{{ 'st.unlinked' | t }}: @for (g of data()!.unlinkedGoals; track g.id) { <button type="button" class="link" (click)="linkGoal(g.id)">{{ g.title }}</button> }</div>
+        }
+        <app-entity-form [fields]="fields()" [initial]="initial()" [busy]="saving()" [error]="formError()" (saved)="save($event)" (cancelled)="close()" />
+      }
+      @case ('goalView') {
+        @if (goal(); as g) {
+          <h3>{{ g.title }}</h3>
+          @if (g.description) { <p class="muted">{{ g.description }}</p> }
+          <dl>
+            <dt>{{ 'st.actual' | t }}</dt><dd>{{ g.measure.current === null ? ('home.notConnected' | t) : (g.measure.current | number: '1.0-2') }}</dd>
+            <dt>{{ 'st.startValue' | t }}</dt><dd>{{ g.measure.start === null ? '—' : (g.measure.start | number: '1.0-2') }}</dd>
+            <dt>{{ 'st.targetValue' | t }}</dt><dd>{{ g.measure.target === null ? '—' : (g.measure.target | number: '1.0-2') }}@if (g.unit === '%' && g.targetValue !== null && g.metric !== 'MANUAL') { ({{ g.targetValue }}%) } @else { {{ ' ' + (g.unit ?? '') }} }</dd>
+            <dt>{{ 'st.reached' | t }}</dt><dd><b>{{ g.measure.progress === null ? '—' : g.measure.progress + '%' }}</b></dd>
+            <dt>{{ 'st.source' | t }}</dt><dd>@if (g.measure.source === 'finance' || g.metric !== 'MANUAL') { <a routerLink="/finance">{{ 'st.metric.' + g.metric | t }}</a> } @else { {{ g.measure.source === 'projects' ? ('st.sourceProjects' | t) : g.measure.source === 'manual' ? ('st.sourceManual' | t) : '—' }} }</dd>
+            <dt>{{ 'project.result' | t }}</dt><dd>{{ g.expectedResult || '—' }}</dd>
+            <dt>{{ 'project.deadline' | t }}</dt><dd>{{ g.deadline ? (g.deadline | date: 'dd.MM.yyyy') : '—' }}</dd>
+            <dt>{{ 'rec.responsible' | t }}</dt><dd>{{ g.owner ?? ('rec.nobody' | t) }}</dd>
+            <dt>{{ 'project.priority' | t }}</dt><dd>{{ 'projects.priority.' + g.priority.toLowerCase() | t }} · {{ 'st.weight' | t }} {{ g.weight }}</dd>
+          </dl>
+          @if (g.metric === 'MANUAL') {
+            <div class="inline"><input class="input-field" type="number" step="any" [ngModel]="goalCurrent()" (ngModelChange)="goalCurrent.set($event)" [attr.aria-label]="'st.currentValue' | t" [placeholder]="'st.currentValue' | t" /><button type="button" class="btn-secondary" [disabled]="saving()" (click)="saveCurrent(g)">{{ 'finance.save' | t }}</button></div>
+          }
+          <h4>{{ 'st.plans' | t }}</h4>
+          @for (p of goalPlans(); track p.id) {
+            <p class="line"><button type="button" class="link" (click)="openModal({ kind: 'plan', item: p })">{{ p.title }}</button><b>{{ p.progress === null ? '—' : p.progress + '%' }}</b></p>
+            @for (x of p.projects; track x.id) {
+              <p class="line sub"><button type="button" class="link" (click)="openModal({ kind: 'project', item: x })">{{ x.name }}</button><span>{{ 'st.count.tasks' | t: { count: x.tasks.length } }}</span><b>{{ x.progress }}%</b></p>
+            }
+          } @empty { <p class="muted">{{ 'st.noPlans' | t }}</p> }
+          <h4>KPI</h4>
+          @for (k of g.kpis; track k.id) { <p class="line"><span>{{ k.name }} ({{ k.employee }})</span><b>{{ k.fact ?? '—' }} / {{ k.plan ?? '—' }} {{ k.unit }}</b></p> } @empty { <p class="muted">{{ 'st.noKpi' | t }}</p> }
+          <h4>{{ 'st.analysis' | t }}</h4>
+          @for (f of goalFindings(); track f.key) { <p [class]="f.level">{{ f.problem }}@if (f.advice) { <small> {{ f.advice.solution }}</small> }</p> }
+          <ng-container [ngTemplateOutlet]="historyList" />
+          @if (formError()) { <p class="error" role="alert">{{ formError() }}</p> }
+          <div class="buttons"><button type="button" class="btn-primary" (click)="openModal({ kind: 'goal', item: g })">{{ 'st.editShort' | t }}</button><button type="button" class="btn-secondary bad" (click)="removeGoal(g)">{{ 'commands.delete' | t }}</button></div>
+        }
+      }
+      @case ('plan') {
+        <h3>{{ (m.item ? 'st.editPlanItem' : 'st.addPlan') | t }}</h3>
+        <app-entity-form [fields]="fields()" [initial]="initial()" [busy]="saving()" [error]="formError()" (saved)="save($event)" (cancelled)="close()" />
+        @if (m.item; as p) {
+          <h4>{{ 'st.projects' | t }}</h4>
+          @for (x of p.projects; track x.id) { <p class="line"><button type="button" class="link" (click)="openModal({ kind: 'project', item: x })">{{ x.name }}</button><b>{{ x.progress }}%</b></p> }
+          <div class="buttons"><button type="button" class="btn-secondary" (click)="openAddProject(p)">+ {{ 'st.addProject' | t }}</button><button type="button" class="btn-secondary bad" (click)="removePlan(p)">{{ 'commands.delete' | t }}</button></div>
+          <ng-container [ngTemplateOutlet]="historyList" />
+        }
+      }
+      @case ('project') {
+        <h3>{{ m.item.name }}</h3>
+        <p class="muted">{{ 'home.st.' + m.item.status | t }} · {{ m.item.progress }}% · {{ 'rec.responsible' | t }}: {{ m.item.owner ?? ('rec.nobody' | t) }} · <a routerLink="/commands" [queryParams]="{ project: m.item.id }">{{ 'st.openProject' | t }} →</a></p>
+        <app-entity-form [fields]="fields()" [initial]="initial()" [busy]="saving()" [error]="formError()" (saved)="save($event)" (cancelled)="close()" />
+        <h4>{{ 'st.tasks' | t }}</h4>
+        @for (t of m.item.tasks; track t.id) { <p class="line"><span>{{ t.title }}</span><span>{{ t.assignee ?? '—' }}</span><b [class.bad]="t.overdue">{{ 'status.task.' + t.status | t }}</b></p> } @empty { <p class="muted">{{ 'home.noTasks' | t }}</p> }
+      }
+      @case ('addProject') {
+        <h3>{{ 'st.addProject' | t }}: {{ m.plan.title }}</h3>
+        @if (data()!.freeProjects.length) {
+          <label class="field">{{ 'st.existing' | t }}
+            <select class="input-field" [ngModel]="existingProject()" (ngModelChange)="existingProject.set($event)"><option value="">—</option>@for (p of data()!.freeProjects; track p.id) { <option [value]="p.id">{{ p.name }}</option> }</select>
+          </label>
+        }
+        @if (!existingProject()) {
+          <label class="field">{{ 'home.newProject' | t }}<input class="input-field" maxlength="200" [ngModel]="newProject()" (ngModelChange)="newProject.set($event)" /></label>
+          <label class="field">{{ 'project.deadline' | t }}<input class="input-field" type="date" [ngModel]="newDeadline()" (ngModelChange)="newDeadline.set($event)" /></label>
+        }
+        @if (formError()) { <p class="error" role="alert">{{ formError() }}</p> }
+        <div class="buttons"><button type="button" class="btn-primary" [disabled]="saving() || (!existingProject() && (!newProject().trim() || !newDeadline()))" (click)="addProject(m.plan)">{{ 'finance.save' | t }}</button></div>
+      }
+      @case ('list') {
+        @switch (m.list) {
+          @case ('strategies') {
+            <h3>{{ 'st.strategy' | t }}</h3>
+            @for (s of data()!.strategies; track s.id) { <p class="line"><button type="button" class="link" (click)="select(s.id); close()">{{ s.title }}</button><span>{{ s.startDate | date: 'dd.MM.yyyy' }} – {{ s.endDate | date: 'dd.MM.yyyy' }}</span><b>{{ s.progress === null ? '—' : s.progress + '%' }}</b></p> }
+            @if (data()!.archived.length) { <h4>{{ 'home.filter.archive' | t }}</h4> }
+            @for (s of data()!.archived; track s.id) { <p class="line"><span>{{ s.title }}</span><button type="button" class="link" (click)="restore(s.id)">{{ 'home.restore' | t }}</button></p> }
+            <div class="buttons"><button type="button" class="btn-primary" (click)="openModal({ kind: 'strategy', item: null })">+ {{ 'st.add' | t }}</button></div>
+          }
+          @case ('goals') {
+            <h3>{{ 'st.goals' | t }}</h3>
+            @for (g of data()!.goals; track g.id) { <p class="line"><button type="button" class="link" (click)="viewGoal(g.id)">{{ g.title }}</button><span>{{ g.owner ?? '—' }}</span><b>{{ g.measure.progress === null ? '—' : g.measure.progress + '%' }}</b></p> } @empty { <p class="muted">{{ 'st.noGoals' | t }}</p> }
+            @if (data()!.selectedId) { <div class="buttons"><button type="button" class="btn-primary" (click)="openModal({ kind: 'goal', item: null })">+ {{ 'st.createGoal' | t }}</button></div> }
+          }
+          @case ('plans') {
+            <h3>{{ 'st.plans' | t }}</h3>
+            @for (p of data()!.plans; track p.id) { <p class="line"><button type="button" class="link" (click)="openModal({ kind: 'plan', item: p })">{{ p.title }}</button><span>{{ p.startDate | date: 'dd.MM' }} – {{ p.endDate | date: 'dd.MM.yyyy' }}</span><b>{{ p.progress === null ? '—' : p.progress + '%' }}</b></p> } @empty { <p class="muted">{{ 'st.noPlans' | t }}</p> }
+            @if (data()!.goals.length) { <div class="buttons"><button type="button" class="btn-primary" (click)="openModal({ kind: 'plan', item: null })">+ {{ 'st.addPlan' | t }}</button></div> }
+          }
+          @case ('projects') {
+            <h3>{{ 'st.projects' | t }}</h3>
+            @for (p of projects(); track p.id) { <p class="line"><button type="button" class="link" (click)="openModal({ kind: 'project', item: p })">{{ p.name }}</button><span>{{ 'home.st.' + p.status | t }}</span><b>{{ p.progress }}%</b></p> } @empty { <p class="muted">{{ 'dash.noProjects' | t }}</p> }
+          }
+          @case ('tasks') {
+            <h3>{{ 'st.tasks' | t }}</h3>
+            @for (t of tasks(); track t.id) { <p class="line"><span>{{ t.title }}</span><button type="button" class="link" (click)="openModal({ kind: 'project', item: t.project })">{{ t.project.name }}</button><span>{{ t.assignee ?? '—' }}</span><b [class.bad]="t.overdue">{{ 'status.task.' + t.status | t }}</b></p> } @empty { <p class="muted">{{ 'home.noTasks' | t }}</p> }
+          }
+        }
+      }
+      @case ('analytics') {
+        <h3>{{ 'st.analytics' | t }}: {{ selected()?.title }}</h3>
+        <p class="muted small">{{ 'st.formula' | t }}</p>
+        @for (g of data()!.goals; track g.id) { <p class="line"><button type="button" class="link" (click)="viewGoal(g.id)">{{ g.title }}</button><span>{{ 'st.weight' | t }} {{ g.weight }}</span><b>{{ g.measure.progress === null ? '—' : g.measure.progress + '%' }}</b></p> }
+        <p class="line total"><span>{{ 'ceoChat.progress' | t }}</span><b>{{ selected()?.progress == null ? '—' : selected()!.progress + '%' }}</b></p>
+        <h4>{{ 'st.resultKpi' | t }}</h4>
+        @for (k of ['profit', 'revenue', 'expenses']; track k) {
+          <p class="line"><a routerLink="/finance" [queryParams]="{ view: k }">{{ 'home.' + k | t }}</a><span>{{ 'st.planWord' | t }} {{ planOf(k) }}</span><b>{{ 'st.factWord' | t }} {{ factOf(k) }}</b></p>
+        }
+        @for (g of data()!.goals; track g.id) { @for (k of g.kpis; track k.id) { <p class="line"><span>{{ k.name }} ({{ k.employee }})</span><span>{{ 'st.planWord' | t }} {{ k.plan ?? '—' }}</span><b>{{ 'st.factWord' | t }} {{ k.fact ?? '—' }}</b></p> } }
+        <h4>{{ 'st.analysis' | t }}</h4>
+        @for (f of data()!.findings; track f.key) { <p class="line"><button type="button" class="link" (click)="openFinding(f)"><span [class]="f.level">{{ f.problem }}</span></button><small>{{ f.source }}</small></p> }
+      }
+      @case ('tasks') {
+        <h3>{{ 'st.createTasks' | t }}</h3>
+        @if (proposals(); as list) {
+          @for (p of list; track p.key) {
+            <div class="proposal" [class.off]="!p.on">
+              <label class="check"><input type="checkbox" [checked]="p.on" (change)="patchProposal(p.key, { on: !p.on })" />{{ p.project }}</label>
+              <input class="input-field" maxlength="200" [ngModel]="p.title" (ngModelChange)="patchProposal(p.key, { title: $event })" [attr.aria-label]="'st.title' | t" />
+              <div>
+                <select class="input-field" [ngModel]="p.employeeId ?? ''" (ngModelChange)="patchProposal(p.key, { employeeId: $event || null })" [attr.aria-label]="'rec.responsible' | t"><option value="">—</option>@for (e of data()!.employees; track e.id) { <option [value]="e.id">{{ e.name }} ({{ e.open }})</option> }</select>
+                <input class="input-field" type="date" [ngModel]="p.day" (ngModelChange)="patchProposal(p.key, { day: $event })" [attr.aria-label]="'project.deadline' | t" />
+              </div>
+              <small class="muted">{{ p.problem }} [{{ p.source }}]</small>
+            </div>
+          } @empty { <p class="muted">{{ 'st.noProposals' | t }}</p> }
+          @if (formError()) { <p class="error" role="alert">{{ formError() }}</p> }
+          @if (list.length) { <div class="buttons"><button type="button" class="btn-primary" [disabled]="saving()" (click)="createTasks()">{{ 'st.approveTasks' | t }}</button></div> }
+        } @else { <p class="muted">{{ 'st.processing' | t }}</p> }
+      }
+      @case ('financePlan') {
+        <h3>{{ 'st.editPlan' | t }} {{ data()!.year }}</h3>
+        <label class="field">{{ 'finance.currency' | t }}<select class="input-field" [ngModel]="planCurrency()" (ngModelChange)="planCurrency.set($event)"><option value="TJS">TJS</option><option value="USD">USD</option><option value="RUB">RUB</option></select></label>
+        <div class="months">
+          <b>{{ 'finance.month' | t }}</b><b>{{ 'home.revenue' | t }}</b><b>{{ 'home.expenses' | t }}</b>
+          @for (p of planMonths(); track p.month) {
+            <span>{{ p.month }}</span>
+            <input class="input-field" type="number" min="0" step="any" [ngModel]="p.revenue" (ngModelChange)="patchMonth(p.month, 'revenue', $event)" [attr.aria-label]="p.month" />
+            <input class="input-field" type="number" min="0" step="any" [ngModel]="p.expenses" (ngModelChange)="patchMonth(p.month, 'expenses', $event)" [attr.aria-label]="p.month" />
+          }
+        </div>
+        @if (formError()) { <p class="error" role="alert">{{ formError() }}</p> }
+        <div class="buttons"><button type="button" class="btn-primary" [disabled]="saving()" (click)="saveFinancePlan()">{{ 'finance.save' | t }}</button></div>
+      }
+    }
+  </div>
+}
+
+@if (confirm(); as c) {
+  <div class="modal-back top" (click)="refuse()"></div>
+  <div class="modal top" role="alertdialog" aria-modal="true">
+    <h3>{{ 'st.affected' | t }}</h3>
+    <ul class="impacts">@for (i of c.impacts; track $index) { <li>{{ 'st.impact.' + i.code | t }}: <b>{{ i.name }}</b></li> }</ul>
+    <div class="buttons">
+      @if (c.canShift) { <button type="button" class="btn-primary" (click)="accept(true)">{{ 'st.shift' | t }}</button> }
+      <button type="button" class="btn-secondary" (click)="accept(false)">{{ 'st.saveAnyway' | t }}</button>
+      <button type="button" class="btn-secondary" (click)="refuse()">{{ 'employees.cancel' | t }}</button>
+    </div>
+  </div>
+}
+
+<ng-template #historyList>
+  @if (history().length) {
+    <h4>{{ 'st.history' | t }}</h4>
+    @for (h of history(); track h.id) { <p class="hist"><small>{{ h.at | date: 'dd.MM.yyyy HH:mm' }} · {{ h.by ?? 'CEO AI' }}</small> {{ historyText(h) }}</p> }
+  }
+</ng-template>

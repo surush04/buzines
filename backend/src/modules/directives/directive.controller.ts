@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { IsString, MinLength, IsOptional, IsBoolean } from 'class-validator';
 import { DirectiveService } from './directive.service';
@@ -17,6 +17,17 @@ class CreateDirectiveDto {
   @IsOptional()
   @IsBoolean()
   autoDispatch?: boolean;
+
+  @ApiPropertyOptional({ description: 'Show the order in the command list', default: true })
+  @IsOptional()
+  @IsBoolean()
+  showOnPage?: boolean;
+}
+
+class DirectiveVisibilityDto {
+  @ApiProperty()
+  @IsBoolean()
+  showOnPage: boolean;
 }
 
 @ApiTags('Admin Directives')
@@ -34,6 +45,7 @@ export class DirectiveController {
       companyId,
       dto.instruction,
       dto.autoDispatch !== false,
+      dto.showOnPage !== false,
     );
   }
 
@@ -88,6 +100,17 @@ export class DirectiveController {
     @Param('companyId') companyId: string,
   ) {
     return this.directiveService.deleteTask(taskId, companyId);
+  }
+
+  @Patch(':directiveId/companies/:companyId/visibility')
+  @Roles(UserRole.COMPANY_OWNER, UserRole.MANAGER, UserRole.SUPER_ADMIN)
+  @ApiOperation({ summary: 'Show or hide an order in the command list' })
+  setVisibility(
+    @Param('directiveId') directiveId: string,
+    @Param('companyId') companyId: string,
+    @Body() dto: DirectiveVisibilityDto,
+  ) {
+    return this.directiveService.setVisibility(directiveId, companyId, dto.showOnPage);
   }
 
   @Delete(':directiveId/companies/:companyId')

@@ -1,0 +1,76 @@
+<header>
+  <span class="logo"><svg viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" d="M32 5c2.6 16.6 10.4 24.4 27 27-16.6 2.6-24.4 10.4-27 27-2.6-16.6-10.4-24.4-27-27 16.6-2.6 24.4-10.4 27-27z" /></svg></span>
+  <h2>CEO AI</h2>
+</header>
+
+<div class="body" #body>
+  <div class="box">
+    <button type="button" class="run" [disabled]="busy() || !strategyId()" [title]="'st.runAnalysis' | t" (click)="ask(i18n.t('st.analysisQuestion'))">
+      <app-icon name="brain" /><b>{{ 'st.analysis' | t }}:</b>
+    </button>
+    <ul>
+      @for (f of ordered(); track f.key) {
+        <li>
+          <button type="button" [class]="f.level" [title]="('st.source' | t) + ': ' + f.source" (click)="open.emit(f)">
+            <app-icon [name]="f.level === 'ok' ? 'check' : 'warn'" /><span>{{ f.problem }}</span>
+          </button>
+        </li>
+      } @empty { <li class="muted">{{ 'st.nothing' | t }}</li> }
+    </ul>
+    @if (findings().length > 5) {
+      <button type="button" class="link" (click)="showAll.set(!showAll())">{{ (showAll() ? 'st.less' : 'st.more') | t }}</button>
+    }
+
+    @if (rec(); as r) {
+      <div class="rec">
+        <p class="rec-title">
+          <b>{{ 'ceoChat.recommendation' | t }}:</b>
+          @if (recommendations().length > 1) {
+            <span><button type="button" [attr.aria-label]="'st.up' | t" (click)="step(-1)">‹</button> {{ recIndex() + 1 }}/{{ recommendations().length }} <button type="button" [attr.aria-label]="'st.down' | t" (click)="step(1)">›</button></span>
+          }
+        </p>
+        <p>{{ r.advice!.solution }}</p>
+        <dl>
+          <dt>{{ 'st.problem' | t }}</dt><dd>{{ r.problem }}</dd>
+          <dt>{{ 'st.reason' | t }}</dt><dd>{{ r.advice!.reason }}</dd>
+          <dt>{{ 'rec.expected' | t }}</dt><dd>{{ r.advice!.result }}</dd>
+          <dt>{{ 'st.resources' | t }}</dt><dd>{{ r.advice!.resources }}</dd>
+          <dt>{{ 'rec.responsible' | t }}</dt><dd>{{ r.responsible ?? ('rec.nobody' | t) }}</dd>
+          <dt>{{ 'rec.due' | t }}</dt><dd>{{ r.due ? (r.due | date: 'dd.MM.yyyy') : '—' }}</dd>
+          <dt>{{ 'st.source' | t }}</dt><dd><button type="button" class="link" (click)="open.emit(r)">{{ r.source }}</button></dd>
+        </dl>
+      </div>
+    }
+    @if (canCreate()) {
+      <button type="button" class="gold" [disabled]="busy()" (click)="createTasks.emit(undefined)"><app-icon name="play" />{{ 'st.createTasks' | t }}</button>
+    }
+  </div>
+
+  @for (m of messages(); track m.id) {
+    <div class="msg" [class.mine]="m.fromUser">
+      <p>{{ m.content }}</p>
+      @if (m.action?.steps?.length) { <ol>@for (s of m.action!.steps; track $index) { <li>{{ s.title }}</li> }</ol> }
+      @if (m.action && m.actionStatus === 'PENDING') {
+        <div class="actions">
+          <button type="button" class="dark" [disabled]="busy()" (click)="decide(m, true)">{{ 'assistant.confirm' | t }}</button>
+          <button type="button" [disabled]="busy()" (click)="decide(m, false)">{{ 'assistant.cancel' | t }}</button>
+        </div>
+      } @else if (m.action) { <small>{{ 'assistant.state.' + m.actionStatus | t }}</small> }
+    </div>
+  }
+  @if (sending()) { <p class="muted" role="status">{{ 'st.processing' | t }}</p> }
+</div>
+
+<footer>
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+  <div class="composer">
+    <label class="clip" [attr.title]="'assistant.document' | t">
+      <app-icon name="clip" />
+      <input type="file" accept=".txt,.md,.csv" [attr.aria-label]="'assistant.document' | t" [disabled]="busy() || !strategyId()" (change)="attach($event)" />
+    </label>
+    <textarea rows="1" maxlength="8000" [ngModel]="draft()" (ngModelChange)="draft.set($event)" (keydown.enter)="onEnter($event)" [disabled]="sending() || !strategyId()" [placeholder]="'st.ask' | t" [attr.aria-label]="'st.ask' | t"></textarea>
+    <button type="button" class="send" [disabled]="busy() || !draft().trim()" [attr.aria-label]="'assistant.send' | t" (click)="ask(draft())">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.500 20 12 5 19.500 7.500 12z" /></svg>
+    </button>
+  </div>
+</footer>

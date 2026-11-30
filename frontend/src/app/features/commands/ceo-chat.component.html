@@ -1,0 +1,168 @@
+<ng-template #star>
+  <svg viewBox="0 0 64 64" aria-hidden="true">
+    <path fill="currentColor" d="M32 5c2.6 16.6 10.4 24.4 27 27-16.6 2.6-24.4 10.4-27 27-2.6-16.6-10.4-24.4-27-27 16.6-2.6 24.4-10.4 27-27z" />
+  </svg>
+</ng-template>
+
+<header class="head">
+  <span class="logo"><ng-container [ngTemplateOutlet]="star" /></span>
+  <div class="who">
+    <p class="name">CEO AI</p>
+    @if (state(); as s) {
+      <p class="online" [title]="'ai.hint.' + s | t"><i [class]="s"></i>{{ 'ai.state.' + s | t }}</p>
+    }
+  </div>
+  <div class="menu-wrap">
+    <button type="button" class="dots" [attr.aria-label]="'ceoChat.menu' | t" [attr.aria-expanded]="menuOpen()" (click)="menuOpen.set(!menuOpen())">
+      <i></i><i></i><i></i>
+    </button>
+    @if (menuOpen()) {
+      <div class="menu-backdrop" (click)="menuOpen.set(false)"></div>
+      <div class="menu">
+        <button type="button" [disabled]="busy()" (click)="newConversation()">{{ 'assistant.new' | t }}</button>
+        @for (q of quick; track q) {
+          <button type="button" [disabled]="busy()" (click)="ask(i18n.t('assistant.q.' + q))">{{ 'assistant.q.' + q | t }}</button>
+        }
+        <button type="button" (click)="menuOpen.set(false); remind.emit()">{{ 'ceoChat.remind' | t }}</button>
+        @if (canSpeak) {
+          <button type="button" [attr.aria-pressed]="voice()" (click)="toggleVoice()">{{ voice() ? '✓ ' : '' }}{{ 'assistant.voice' | t }}</button>
+        }
+        @if (conversations().length) {
+          <p class="menu-title">{{ 'assistant.history' | t }}</p>
+          <div class="past">
+            @for (c of conversations(); track c.id) {
+              <div [class.on]="c.id === conversationId()">
+                <button type="button" [disabled]="busy()" (click)="openConversation(c.id)">{{ c.title }}</button>
+                <button type="button" class="del" [disabled]="busy()" [attr.aria-label]="'commands.delete' | t" (click)="removeConversation(c.id)"><app-icon name="trash" /></button>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    }
+  </div>
+  <button type="button" class="expand" [attr.aria-label]="'ceoChat.expand' | t" [attr.aria-pressed]="expanded()" (click)="expanded.set(!expanded())">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M14 4h6v6M20 4l-6.5 6.5M10 20H4v-6M4 20l6.5-6.5" />
+    </svg>
+  </button>
+</header>
+
+<div class="body" #body>
+  @for (m of messages(); track m.id) {
+    @if (m.fromUser) {
+      <div class="user first">
+        <span class="avatar">{{ initial() }}</span>
+        <div class="bubble tail">{{ m.content }}</div>
+      </div>
+    } @else {
+      <div class="ai">
+        <span class="logo small"><ng-container [ngTemplateOutlet]="star" /></span>
+        <div class="reply">
+          <p class="text">{{ m.content }}</p>
+          @if (m.action?.steps?.length) {
+            <ol class="steps">
+              @for (step of m.action!.steps; track $index) {
+                <li><b>{{ $index + 1 }}</b><span>{{ step.title }}@if (step.employeeName) { <small> → {{ step.employeeName }}</small> }</span></li>
+              }
+            </ol>
+          }
+          @if (m.action) {
+            @if (m.actionStatus === 'PENDING') {
+              <div class="actions">
+                <button type="button" class="dark-btn" [disabled]="busy()" (click)="decide(m, true)">{{ 'assistant.confirm' | t }}</button>
+                <button type="button" class="light-btn" [disabled]="busy()" (click)="decide(m, false)">{{ 'assistant.cancel' | t }}</button>
+              </div>
+            } @else if (project(m); as p) {
+              <div class="actions">
+                <button type="button" class="vis" (click)="setVisibility.emit(p)">{{ (p.showOnPage ? 'ceoChat.onPage' : 'ceoChat.chatOnly') | t }}</button>
+                <button type="button" class="vis" (click)="togglePin.emit(p)">{{ (p.pinned ? 'ceoChat.unpin' : 'ceoChat.pin') | t }}</button>
+              </div>
+            } @else {
+              <p class="done">{{ 'assistant.state.' + m.actionStatus | t }}</p>
+            }
+          }
+        </div>
+      </div>
+    }
+    <time class="time">{{ m.createdAt | date: 'HH:mm' }}</time>
+  } @empty {
+    <div class="ai">
+      <span class="logo small"><ng-container [ngTemplateOutlet]="star" /></span>
+      <div class="reply"><p class="text">{{ 'assistant.hello2' | t }}</p></div>
+    </div>
+    <div class="time"></div>
+  }
+
+  @if (sending()) {
+    <div class="ai pending">
+      <span class="logo small"><ng-container [ngTemplateOutlet]="star" /></span>
+      <div class="reply typing" role="status" [attr.aria-label]="'commands.aiWorking' | t"><i></i><i></i><i></i></div>
+    </div>
+    <div class="time"></div>
+  }
+
+  @if (focus(); as p) {
+    <div class="ai">
+      <span class="logo small"><ng-container [ngTemplateOutlet]="star" /></span>
+      <div class="progress">
+        <div class="stats">
+          <p class="sub">{{ p.name }}</p>
+          <p class="title">{{ 'ceoChat.progress' | t }}: {{ p.progress }}%</p>
+          <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="p.progress"><div [style.width.%]="p.progress"></div></div>
+          <ul>
+            <li><app-icon class="icon good" name="up" /><span>{{ 'ceoChat.inProgress' | t }}</span><b>{{ p.stats.inProgress }}</b></li>
+            <li><app-icon class="icon" [class.bad]="p.stats.overdue" name="warn" /><span>{{ 'ceoChat.overdue' | t }}</span><b [class.bad]="p.stats.overdue">{{ p.stats.overdue }}</b></li>
+            <li><app-icon class="icon" [class.bad]="p.stats.blocked" name="close" /><span>{{ 'ceoChat.blocked' | t }}</span><b [class.bad]="p.stats.blocked">{{ p.stats.blocked }}</b></li>
+            <li><app-icon class="icon good" name="check" /><span>{{ 'ceoChat.tasksDone' | t }}</span><b>{{ p.stats.done }}/{{ p.stats.total }}</b></li>
+          </ul>
+        </div>
+        <div class="rec">
+          @if (advice(); as a) {
+            <p class="rec-title"><span class="bolt"><app-icon name="bolt" /></span>{{ 'ceoChat.recommendation' | t }}</p>
+            <p class="rec-text"><b>{{ 'rec.problem.' + a.code | t: a.params }}</b> {{ 'rec.action.' + a.code | t: a.params }}</p>
+            <p class="rec-text sub">
+              {{ 'rec.responsible' | t }}: {{ a.responsible ?? ('rec.nobody' | t) }} · {{ 'rec.due' | t }}: {{ a.due | date: 'dd.MM.yyyy' }}
+              @if (a.expectedProgress !== null) { · {{ 'rec.expected' | t }}: {{ p.progress }}% → {{ a.expectedProgress }}% }
+            </p>
+          }
+          <div class="rec-foot">
+            <button type="button" class="dark-btn" (click)="togglePin.emit(p)">{{ (p.pinned ? 'ceoChat.unpin' : 'ceoChat.pin') | t }}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+</div>
+
+<footer class="foot">
+  @if (error()) { <p class="note err" role="alert">{{ error() }}</p> }
+  <div class="choice" role="radiogroup" [attr.aria-label]="'ceoChat.choice' | t">
+    <button type="button" role="radio" [class.on]="!showOnPage()" [attr.aria-checked]="!showOnPage()" (click)="showOnPage.set(false)">{{ 'ceoChat.chatOnly' | t }}</button>
+    <button type="button" role="radio" [class.on]="showOnPage()" [attr.aria-checked]="showOnPage()" (click)="showOnPage.set(true)">{{ 'ceoChat.addToPage' | t }}</button>
+  </div>
+  <div class="row">
+    <div class="composer">
+      <label class="clip" [attr.title]="'assistant.document' | t">
+        <app-icon name="clip" />
+        <input type="file" accept=".txt,.md,.csv" [attr.aria-label]="'assistant.document' | t" [disabled]="busy()" (change)="attach($event)" />
+      </label>
+      <textarea
+        rows="1"
+        maxlength="8000"
+        [ngModel]="draft()"
+        (ngModelChange)="draft.set($event)"
+        (keydown.enter)="onEnter($event)"
+        [disabled]="sending()"
+        [placeholder]="'ceoChat.placeholder' | t"
+        [attr.aria-label]="'ceoChat.placeholder' | t"
+      ></textarea>
+      @if (canListen) {
+        <button type="button" class="mic" [class.on]="listening()" [attr.aria-pressed]="listening()" [attr.aria-label]="'assistant.mic' | t" (click)="toggleListening()"><app-icon name="mic" /></button>
+      }
+    </div>
+    <button type="button" class="send" [disabled]="busy() || !draft().trim()" [attr.aria-label]="'assistant.send' | t" (click)="ask(draft())">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 3.500 21 12 4 20.500 6.500 13.200 14 12 6.500 10.800z" /></svg>
+    </button>
+  </div>
+</footer>

@@ -28,8 +28,12 @@ export const routes: Routes = [
     children: [
       { path: 'commands', loadComponent: () => import('./features/commands/commands.component').then(m => m.CommandsComponent) },
       { path: 'dashboard', loadComponent: () => import('./features/dashboard/dashboard.component').then(m => m.DashboardComponent) },
+      { path: 'strategy', loadComponent: () => import('./features/strategy/strategy.component').then(m => m.StrategyComponent) },
+      { path: 'assistant', redirectTo: 'commands' },
+      { path: 'projects', redirectTo: 'commands' },
+      { path: 'company', loadComponent: () => import('./features/company/company.component').then(m => m.CompanyComponent) },
+      { path: 'finance', loadComponent: () => import('./features/finance/finance.component').then(m => m.FinanceComponent) },
       { path: 'employees', loadComponent: () => import('./features/employees/employees.component').then(m => m.EmployeesComponent) },
-      { path: 'projects', loadComponent: () => import('./features/projects/projects.component').then(m => m.ProjectsComponent) },
       { path: 'ai-manager', loadComponent: () => import('./features/ai-manager/ai-manager.component').then(m => m.AiManagerComponent) },
       { path: 'reports', loadComponent: () => import('./features/reports/reports.component').then(m => m.ReportsComponent) },
       { path: 'calendar', loadComponent: () => import('./features/calendar/calendar.component').then(m => m.CalendarComponent) },

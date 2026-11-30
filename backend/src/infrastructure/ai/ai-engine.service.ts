@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
+import { refreshProject } from '../../common/project-progress';
 import { BusinessContextService, type AiLang } from './business-context.service';
 import { LlmService } from './llm.service';
 import {
@@ -254,27 +255,7 @@ export class AiEngineService {
     });
     if (!task) return;
 
-    const directive = await this.prisma.adminDirective.findFirst({
-      where: { projectId: task.projectId },
-    });
-    if (!directive) return;
-
-    const tasks = await this.prisma.task.findMany({
-      where: { projectId: task.projectId, parentTaskId: null },
-    });
-    const done = tasks.filter((t) => t.status === TaskStatus.COMPLETED).length;
-    const total = tasks.length || 1;
-    const progress = Math.round((done / total) * 100);
-
-    await this.prisma.adminDirective.update({
-      where: { id: directive.id },
-      data: {
-        tasksDone: done,
-        tasksTotal: total,
-        progress,
-        status: progress >= 100 ? 'COMPLETED' : progress > 0 ? 'IN_PROGRESS' : directive.status,
-      },
-    });
+    await refreshProject(this.prisma, task.projectId);
   }
 
   async analyzeEmployeeChat(employeeId: string, message: string): Promise<string> {
