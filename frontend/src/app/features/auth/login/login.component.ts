@@ -1,10 +1,8 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { switchMap } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { CompanyContextService } from '../../../core/services/company-context.service';
-import { ApiService } from '../../../core/services/api.service';
 import { TranslationService } from '../../../core/i18n/translation.service';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { LanguageSwitcherComponent } from '../../../shared/components/language-switcher/language-switcher.component';
@@ -42,12 +40,12 @@ import { PasswordInputComponent } from '../../../shared/components/password-inpu
 
           <form (ngSubmit)="onSubmit()" class="mt-3 space-y-2.5">
             <div>
-              <label class="mb-1.5 block text-sm font-semibold text-[#5c5348]">{{ 'auth.email' | t }}</label>
+              <label class="mb-1.5 block text-sm font-semibold text-[#5c5348]">{{ 'auth.emailOrPhone' | t }}</label>
               <div class="relative">
                 <span class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#b7ab9a]">
                   <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M3 8l9 6 9-6M4 6h16a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1V7a1 1 0 011-1z"/></svg>
                 </span>
-                <input type="email" [(ngModel)]="email" name="email" class="input-field !rounded-full !py-2 pl-11" [placeholder]="'auth.emailPlaceholder' | t" required />
+                <input type="text" autocomplete="username" [(ngModel)]="email" name="email" class="input-field !rounded-full !py-2 pl-11" [placeholder]="'auth.emailPlaceholder' | t" required />
               </div>
             </div>
             <div>
@@ -96,7 +94,6 @@ export class LoginComponent {
   private auth = inject(AuthService);
   private router = inject(Router);
   private companyContext = inject(CompanyContextService);
-  private api = inject(ApiService);
   readonly i18n = inject(TranslationService);
 
   email = '';
@@ -123,18 +120,14 @@ export class LoginComponent {
           this.router.navigate(['/work']);
           return;
         }
-        this.companyContext.ensureCompany().pipe(
-          switchMap((id) => this.api.getCompany(id)),
-        ).subscribe({
-          next: (c) => {
+        this.companyContext.home().subscribe({
+          next: (path) => {
             this.loading.set(false);
-            this.companyContext.onboardingDone.set(c.onboardingDone ?? false);
-            this.companyContext.companyName.set(c.name);
-            this.router.navigate([c.onboardingDone ? '/commands' : '/onboarding']);
+            this.router.navigate([path]);
           },
           error: () => {
             this.loading.set(false);
-            this.router.navigate(['/onboarding']);
+            this.router.navigate(['/chat']);
           },
         });
       },

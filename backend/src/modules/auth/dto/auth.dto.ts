@@ -3,38 +3,46 @@ import {
   IsString,
   MinLength,
   IsOptional,
-  IsEnum,
+  Matches,
+  MaxLength,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { UserRole } from '@prisma/client';
 
 export class RegisterDto {
-  @ApiProperty({ example: 'john@company.com' })
-  @IsEmail()
-  email: string;
+  @ApiProperty({ example: 'john@company.com', description: 'Email or phone number' })
+  @IsString()
+  @MaxLength(160)
+  login: string;
 
   @ApiProperty({ example: 'SecurePass123!' })
   @IsString()
   @MinLength(8)
+  @MaxLength(72)
   password: string;
 
   @ApiProperty({ example: 'John' })
   @IsString()
+  @Matches(/\S/)
+  @MaxLength(80)
   firstName: string;
 
-  @ApiProperty({ example: 'Doe' })
-  @IsString()
-  lastName: string;
-
-  @ApiPropertyOptional({ enum: UserRole, default: UserRole.COMPANY_OWNER })
+  @ApiPropertyOptional({ example: 'Doe' })
   @IsOptional()
-  @IsEnum(UserRole)
-  role?: UserRole;
+  @IsString()
+  @MaxLength(80)
+  lastName?: string;
+}
+
+export class DeleteAccountDto {
+  @ApiProperty()
+  @IsString()
+  password: string;
 }
 
 export class LoginDto {
-  @ApiProperty({ example: 'john@company.com' })
-  @IsEmail({ allow_utf8_local_part: true })
+  @ApiProperty({ example: 'john@company.com', description: 'Email or phone number' })
+  @IsString()
+  @MaxLength(160)
   email: string;
 
   @ApiProperty({ example: 'SecurePass123!' })

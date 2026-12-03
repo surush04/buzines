@@ -23,6 +23,11 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(authReq).pipe(
     catchError((err: HttpErrorResponse) => {
+      if (err.status === 402) {
+        router.navigate(['/plans'], { queryParams: { need: 1 } });
+        return throwError(() => err);
+      }
+
       const isAuthRoute =
         req.url.includes('/auth/login') ||
         req.url.includes('/auth/register') ||

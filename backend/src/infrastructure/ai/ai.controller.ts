@@ -14,7 +14,7 @@ import { AiEngineService } from './ai-engine.service';
 import { BusinessContextService } from './business-context.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
-import { Roles } from '../../common/decorators/auth.decorators';
+import { Roles, RequiresManagement } from '../../common/decorators/auth.decorators';
 import { UserRole } from '@prisma/client';
 
 class TaskResponseDto {
@@ -44,6 +44,7 @@ export class AiController {
     private businessContext: BusinessContextService,
   ) {}
 
+  @RequiresManagement()
   @Post('projects/:projectId/breakdown')
   @Roles(UserRole.COMPANY_OWNER, UserRole.MANAGER)
   @ApiOperation({ summary: 'AI breaks project into tasks and assigns employees' })
@@ -51,6 +52,7 @@ export class AiController {
     return this.aiEngine.breakProjectIntoTasks(projectId);
   }
 
+  @RequiresManagement()
   @Post('companies/:companyId/daily-plans')
   @Roles(UserRole.COMPANY_OWNER, UserRole.MANAGER)
   @ApiOperation({ summary: 'Trigger daily plan generation for all employees' })

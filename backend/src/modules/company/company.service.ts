@@ -6,6 +6,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import { BillingService } from '../billing/billing.service';
 import { profitOf } from '../dashboard/overview';
 import {
   CreateCompanyDto,
@@ -24,9 +25,13 @@ import * as bcrypt from 'bcrypt';
 
 @Injectable()
 export class CompanyService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private billing: BillingService,
+  ) {}
 
   async createCompany(ownerId: string, dto: CreateCompanyDto) {
+    await this.billing.assertCompanyLimit(ownerId);
     return this.prisma.company.create({
       data: {
         ...dto,
@@ -70,6 +75,7 @@ export class CompanyService {
 
   async createEmployee(companyId: string, userId: string, dto: CreateEmployeeDto) {
     await this.verifyOwnership(companyId, userId);
+    await this.billing.assertEmployeeLimit(companyId);
     const { skills, password, ...employeeData } = dto;
     const email = employeeData.email.toLowerCase().trim();
     const loginPassword = password?.trim() || 'Worker123!';

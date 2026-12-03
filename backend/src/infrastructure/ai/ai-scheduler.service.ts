@@ -4,6 +4,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { AiEngineService } from './ai-engine.service';
 import { DirectiveService } from '../../modules/directives/directive.service';
 import { OpsService } from '../../modules/bos/ops.service';
+import { BillingService } from '../../modules/billing/billing.service';
 import { WorkflowService } from '../../modules/bos/workflow.service';
 
 @Injectable()
@@ -16,12 +17,14 @@ export class AiSchedulerService {
     private directiveService: DirectiveService,
     private ops: OpsService,
     private workflows: WorkflowService,
+    private billing: BillingService,
   ) {}
 
   @Cron('30 7 * * *')
   async handleDailyPlans() {
     this.logger.log('Running daily plan generation...');
     const companies = await this.prisma.company.findMany({
+      where: this.billing.managedCompanies(),
       select: { id: true, name: true },
     });
 
@@ -44,7 +47,7 @@ export class AiSchedulerService {
   @Cron(CronExpression.EVERY_2_HOURS)
   async handleFollowUps() {
     this.logger.log('Running follow-up checks...');
-    const companies = await this.prisma.company.findMany({ select: { id: true } });
+    const companies = await this.prisma.company.findMany({ where: this.billing.managedCompanies(), select: { id: true } });
     for (const company of companies) {
       try {
         await this.directiveService.followUpIncompleteTasks(company.id);
@@ -59,7 +62,7 @@ export class AiSchedulerService {
   @Cron('0 9 * * 1')
   async handleProactiveManagement() {
     const companies = await this.prisma.company.findMany({
-      where: { onboardingDone: true },
+      where: { onboardingDone: true, ...this.billing.managedCompanies() },
       include: { aiSettings: true },
     });
     for (const company of companies) {
@@ -76,7 +79,7 @@ export class AiSchedulerService {
   async handleAutoAnalysis() {
     this.logger.log('Running AI auto-analysis...');
     const companies = await this.prisma.company.findMany({
-      where: { onboardingDone: true },
+      where: { onboardingDone: true, ...this.billing.managedCompanies() },
       select: { id: true, name: true },
     });
     for (const company of companies) {
@@ -108,7 +111,7 @@ export class AiSchedulerService {
 
   @Cron(CronExpression.EVERY_DAY_AT_6AM)
   async generateRecommendations() {
-    const companies = await this.prisma.company.findMany({ select: { id: true } });
+    const companies = await this.prisma.company.findMany({ where: this.billing.managedCompanies(), select: { id: true } });
     for (const company of companies) {
       await this.aiEngine.generateRecommendations(company.id);
     }

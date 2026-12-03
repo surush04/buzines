@@ -4,7 +4,7 @@ import { IsString, MinLength, IsOptional, IsBoolean } from 'class-validator';
 import { DirectiveService } from './directive.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
-import { Roles } from '../../common/decorators/auth.decorators';
+import { Roles, RequiresManagement } from '../../common/decorators/auth.decorators';
 import { UserRole } from '@prisma/client';
 
 class CreateDirectiveDto {
@@ -37,6 +37,7 @@ class DirectiveVisibilityDto {
 export class DirectiveController {
   constructor(private directiveService: DirectiveService) {}
 
+  @RequiresManagement()
   @Post('companies/:companyId')
   @Roles(UserRole.COMPANY_OWNER, UserRole.MANAGER, UserRole.SUPER_ADMIN)
   @ApiOperation({ summary: 'Admin gives order — AI splits tasks and sends them to the employee app' })
@@ -61,6 +62,7 @@ export class DirectiveController {
     return this.directiveService.getDirective(id);
   }
 
+  @RequiresManagement()
   @Post('companies/:companyId/dispatch')
   @Roles(UserRole.COMPANY_OWNER, UserRole.MANAGER)
   @ApiOperation({ summary: 'Send existing tasks via Telegram — no new tasks created' })
@@ -71,6 +73,7 @@ export class DirectiveController {
     return this.directiveService.dispatchExistingTasks(companyId, body?.directiveId);
   }
 
+  @RequiresManagement()
   @Post('companies/:companyId/auto-analyze')
   @Roles(UserRole.COMPANY_OWNER, UserRole.MANAGER)
   @ApiOperation({ summary: 'AI analyzes full app state and creates tasks if needed' })
@@ -78,6 +81,7 @@ export class DirectiveController {
     return this.directiveService.autoAnalyzeAndAct(companyId);
   }
 
+  @RequiresManagement()
   @Post('companies/:companyId/proactive')
   @Roles(UserRole.COMPANY_OWNER)
   @ApiOperation({ summary: 'AI proactively analyzes business and creates tasks' })
@@ -85,6 +89,7 @@ export class DirectiveController {
     return this.directiveService.runProactiveManagement(companyId);
   }
 
+  @RequiresManagement()
   @Post('companies/:companyId/follow-up')
   @Roles(UserRole.COMPANY_OWNER, UserRole.MANAGER)
   @ApiOperation({ summary: 'Manually trigger follow-up messages for incomplete tasks' })

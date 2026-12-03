@@ -1,9 +1,8 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
-import { catchError, map, of, switchMap, tap } from 'rxjs';
+import { catchError, map, of } from 'rxjs';
 import { AuthService } from '../services/auth.service';
 import { CompanyContextService } from '../services/company-context.service';
-import { ApiService } from '../services/api.service';
 
 function clearStaleSession(router: Router) {
   localStorage.removeItem('access_token');
@@ -46,25 +45,12 @@ export const guestGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
   const router = inject(Router);
   const companyContext = inject(CompanyContextService);
-  const api = inject(ApiService);
 
   if (!auth.isAuthenticated() || !auth.getToken()) return true;
+  if (auth.user()?.role === 'EMPLOYEE') return router.createUrlTree(['/work']);
 
-  if (auth.user()?.role === 'EMPLOYEE') {
-    router.navigate(['/work']);
-    return false;
-  }
-
-  return companyContext.ensureCompany().pipe(
-    switchMap((id) => api.getCompany(id)),
-    tap((c) => {
-      companyContext.onboardingDone.set(c.onboardingDone ?? false);
-      companyContext.companyName.set(c.name);
-    }),
-    map((c) => {
-      router.navigate([c.onboardingDone ? '/commands' : '/onboarding']);
-      return false;
-    }),
+  return companyContext.home().pipe(
+    map((path) => router.createUrlTree([path])),
     catchError(() => {
       companyContext.clear();
       clearStaleSession(router);
@@ -73,28 +59,13 @@ export const guestGuard: CanActivateFn = () => {
   );
 };
 
-export const onboardingGuard: CanActivateFn = () => {
+/** The panel needs a company; until there is one the owner works in the AI Assistant. */
+export const companyGuard: CanActivateFn = () => {
   const companyContext = inject(CompanyContextService);
-  const api = inject(ApiService);
   const router = inject(Router);
-  const auth = inject(AuthService);
-
-  if (companyContext.onboardingDone() === true) return true;
-  if (!auth.getToken()) {
-    clearStaleSession(router);
-    return false;
-  }
-
-  return companyContext.ensureCompany().pipe(
-    switchMap((id) => api.getCompany(id)),
-    tap((c) => companyContext.onboardingDone.set(c.onboardingDone ?? false)),
-    map((c) => {
-      if (!c.onboardingDone) {
-        router.navigate(['/onboarding']);
-        return false;
-      }
-      return true;
-    }),
+  if (companyContext.companyId() && companyContext.onboardingDone()) return true;
+  return companyContext.home().pipe(
+    map((path) => (path === '/commands' ? true : router.createUrlTree([path]))),
     catchError(() => {
       companyContext.clear();
       clearStaleSession(router);

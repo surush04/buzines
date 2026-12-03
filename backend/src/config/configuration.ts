@@ -26,6 +26,15 @@ export default () => ({
   ai: {
     provider: process.env.AI_PROVIDER ?? 'auto',
   },
+  billing: {
+    currency: process.env.PLAN_CURRENCY ?? 'TJS',
+    /** A plan without a price cannot be bought. */
+    priceStart: process.env.PLAN_PRICE_START ?? '',
+    priceBusiness: process.env.PLAN_PRICE_BUSINESS ?? '',
+    /** {orderId}, {amount}, {currency} and {returnUrl} are filled in. */
+    checkoutUrl: process.env.PAYMENT_CHECKOUT_URL ?? '',
+    webhookSecret: process.env.PAYMENT_WEBHOOK_SECRET ?? '',
+  },
   telegram: {
     apiId: process.env.TELEGRAM_API_ID ?? '',
     apiHash: process.env.TELEGRAM_API_HASH ?? '',

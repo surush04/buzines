@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { BillingService } from '../../modules/billing/billing.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationChannel, NotificationType } from '@prisma/client';
 
@@ -6,7 +7,10 @@ import { NotificationChannel, NotificationType } from '@prisma/client';
 export class NotificationService {
   private readonly logger = new Logger(NotificationService.name);
 
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private billing: BillingService,
+  ) {}
 
   async send(
     employeeId: string,
@@ -19,6 +23,10 @@ export class NotificationService {
       where: { id: employeeId },
     });
     if (!employee) return;
+    if (!(await this.billing.isManaged(employee.companyId))) {
+      this.logger.log(`Demo company: nothing is sent to employee ${employeeId}`);
+      return;
+    }
 
     for (const channel of channels) {
       if (channel !== NotificationChannel.IN_APP) continue;

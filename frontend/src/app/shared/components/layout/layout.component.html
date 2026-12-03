@@ -44,6 +44,12 @@
         <div class="backdrop clear" (click)="menuOpen.set(false)"></div>
         <div class="menu">
           <app-language-switcher />
+          @if (companyContext.companies().length > 1) {
+            <select [attr.aria-label]="'nav.company' | t" [value]="companyContext.companyId()" (change)="switchCompany($any($event.target).value)">
+              @for (c of companyContext.companies(); track c.id) { <option [value]="c.id" [selected]="c.id === companyContext.companyId()">{{ c.name }}</option> }
+            </select>
+          }
+          <a routerLink="/plans" (click)="menuOpen.set(false)"><app-icon name="coins" />{{ 'chat.plans' | t }}</a>
           <a routerLink="/calendar" (click)="menuOpen.set(false); sidebarOpen.set(false)"><app-icon name="calendar" />{{ 'nav.calendar' | t }}</a>
           <a routerLink="/os" (click)="menuOpen.set(false); sidebarOpen.set(false)"><app-icon name="star" />{{ 'nav.os' | t }}</a>
           <button type="button" (click)="theme.toggle()"><app-icon name="moon" />{{ 'nav.theme' | t }}</button>
@@ -62,6 +68,9 @@
       <button type="button" [attr.aria-label]="'nav.more' | t" (click)="sidebarOpen.set(true)"><app-icon name="menu" /></button>
       <b>CEO AI</b>
     </header>
+    @if (demo()) {
+      <div class="demo"><span><b>{{ 'demo.title' | t }}</b> {{ 'demo.text' | t }}</span><a routerLink="/plans">{{ 'demo.cta' | t }}</a></div>
+    }
     <main [class.home]="isHome()">
       <router-outlet />
     </main>

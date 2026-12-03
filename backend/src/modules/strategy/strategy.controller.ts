@@ -18,7 +18,7 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
 import { IsArray, IsOptional, IsString } from 'class-validator';
-import { Roles } from '../../common/decorators/auth.decorators';
+import { Roles, RequiresManagement } from '../../common/decorators/auth.decorators';
 import { User } from '../../common/decorators/user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -163,6 +163,7 @@ export class StrategyController {
     return this.strategy.updateProject(companyId, userId, id, dto);
   }
 
+  @RequiresManagement()
   @Put('finance-plan')
   financePlan(@Param('companyId') companyId: string, @User('sub') userId: string, @Body() dto: FinancePlansDto) {
     return this.strategy.saveFinancePlan(companyId, userId, dto);

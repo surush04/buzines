@@ -1,18 +1,59 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { Observable, map, switchMap, tap } from 'rxjs';
+import { Observable, map, of, switchMap, throwError } from 'rxjs';
 import { ApiService } from './api.service';
-import { AuthService } from './auth.service';
+
+const KEY = 'company_id';
 
 @Injectable({ providedIn: 'root' })
 export class CompanyContextService {
   private api = inject(ApiService);
-  private auth = inject(AuthService);
 
   readonly companyId = signal<string | null>(null);
   readonly companyName = signal<string | null>(null);
   readonly onboardingDone = signal<boolean | null>(null);
+  readonly companies = signal<{ id: string; name: string }[]>([]);
 
-  /** Returns company ID, creating a default company if the user has none. */
+  /** The panel when there is a ready company, the AI Assistant otherwise. */
+  home(): Observable<'/commands' | '/chat'> {
+    return this.api.getCompanies().pipe(
+      map((companies) => {
+        const company = this.pick(companies);
+        if (!company) return '/chat' as const;
+        this.companies.set(companies.filter((c) => c.onboardingDone).map((c) => ({ id: c.id, name: c.name })));
+        this.use(company);
+        return '/commands' as const;
+      }),
+    );
+  }
+
+  /** Remembers the chosen company of an owner who has several. */
+  select(id: string) {
+    this.clear();
+    try {
+      localStorage.setItem(KEY, id);
+    } catch {
+      // The first company is used instead.
+    }
+  }
+
+  private pick(companies: any[]) {
+    const ready = companies.filter((c) => c.onboardingDone);
+    let saved: string | null = null;
+    try {
+      saved = localStorage.getItem(KEY);
+    } catch {
+      saved = null;
+    }
+    return ready.find((c) => c.id === saved) ?? ready[0] ?? null;
+  }
+
+  private use(company: any) {
+    this.companyId.set(company.id);
+    this.companyName.set(company.name);
+    this.onboardingDone.set(true);
+  }
+
+  /** Returns the current company; a company is created only through the diagnostics. */
   ensureCompany(): Observable<string> {
     const existing = this.companyId();
     if (existing) {
@@ -22,28 +63,10 @@ export class CompanyContextService {
       });
     }
 
-    return this.api.getCompanies().pipe(
-      switchMap((companies) => {
-        if (companies.length) {
-          this.companyId.set(companies[0].id);
-          this.companyName.set(companies[0].name);
-          this.onboardingDone.set(companies[0].onboardingDone ?? false);
-          return new Observable<string>((observer) => {
-            observer.next(companies[0].id);
-            observer.complete();
-          });
-        }
-
-        const user = this.auth.user();
-        const name = user ? `${user.firstName}'s Company` : 'My Company';
-        return this.api.createCompany({ name }).pipe(
-          tap((company) => {
-            this.companyId.set(company.id);
-            this.companyName.set(company.name);
-            this.onboardingDone.set(company.onboardingDone ?? false);
-          }),
-          map((company) => company.id as string),
-        );
+    return this.home().pipe(
+      switchMap(() => {
+        const id = this.companyId();
+        return id ? of(id) : throwError(() => new Error('NO_COMPANY'));
       }),
     );
   }

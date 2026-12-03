@@ -4,6 +4,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { filter, map } from 'rxjs';
 import { AuthService, ThemeService } from '../../../core/services/auth.service';
 import { CompanyContextService } from '../../../core/services/company-context.service';
+import { JourneyApi } from '../../../core/services/journey-api.service';
 import { TranslationService } from '../../../core/i18n/translation.service';
 import { TranslatePipe } from '../../pipes/translate.pipe';
 import { IconComponent, IconName } from '../icon/icon.component';
@@ -30,7 +31,9 @@ export class LayoutComponent implements OnInit {
   readonly companyContext = inject(CompanyContextService);
   readonly i18n = inject(TranslationService);
   private router = inject(Router);
+  private journey = inject(JourneyApi);
 
+  readonly demo = signal(false);
   readonly sidebarOpen = signal(false);
   readonly menuOpen = signal(false);
 
@@ -48,6 +51,7 @@ export class LayoutComponent implements OnInit {
   readonly navItems = computed<NavItem[]>(() => {
     const t = (key: string) => this.i18n.t(key);
     return [
+      { path: '/chat', label: 'AI Assistant', icon: 'star' },
       { path: '/commands', label: t('nav.commands'), icon: 'home' },
       { path: '/strategy', label: t('nav.strategy'), icon: 'flag' },
       { path: '/ai-manager', label: t('nav.goals'), icon: 'target' },
@@ -75,6 +79,15 @@ export class LayoutComponent implements OnInit {
 
   ngOnInit() {
     this.i18n.syncLangToBackend();
+    this.companyContext.ensureCompany().subscribe({
+      next: (id) => this.journey.organization(id).subscribe({ next: (o) => this.demo.set(!o.managed), error: () => {} }),
+      error: () => {},
+    });
+  }
+
+  switchCompany(id: string) {
+    this.companyContext.select(id);
+    window.location.href = '/commands';
   }
 
   logout() {

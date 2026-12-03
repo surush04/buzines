@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { TranslationService } from '../../../core/i18n/translation.service';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
@@ -31,19 +31,13 @@ import { PasswordInputComponent } from '../../../shared/components/password-inpu
           <div class="mt-4 rounded-2xl bg-red-500/10 px-4 py-3 text-sm text-red-600">{{ error() }}</div>
         }
         <form (ngSubmit)="onSubmit()" class="mt-6 space-y-4">
-          <div class="grid grid-cols-2 gap-4">
-            <div>
-              <label class="mb-1.5 block text-sm font-semibold text-[#5c5348]">{{ 'auth.firstName' | t }}</label>
-              <input [(ngModel)]="firstName" name="firstName" class="input-field" required />
-            </div>
-            <div>
-              <label class="mb-1.5 block text-sm font-semibold text-[#5c5348]">{{ 'auth.lastName' | t }}</label>
-              <input [(ngModel)]="lastName" name="lastName" class="input-field" required />
-            </div>
+          <div>
+            <label for="reg-name" class="mb-1.5 block text-sm font-semibold text-[#5c5348]">{{ 'auth.firstName' | t }}</label>
+            <input id="reg-name" [(ngModel)]="firstName" name="firstName" class="input-field" maxlength="80" autocomplete="given-name" required />
           </div>
           <div>
-            <label class="mb-1.5 block text-sm font-semibold text-[#5c5348]">{{ 'auth.email' | t }}</label>
-            <input type="email" [(ngModel)]="email" name="email" class="input-field" required />
+            <label for="reg-login" class="mb-1.5 block text-sm font-semibold text-[#5c5348]">{{ 'auth.emailOrPhone' | t }}</label>
+            <input id="reg-login" [(ngModel)]="login" name="login" class="input-field" maxlength="160" autocomplete="username" required />
           </div>
           <div>
             <label class="mb-1.5 block text-sm font-semibold text-[#5c5348]">{{ 'auth.password' | t }}</label>
@@ -63,11 +57,11 @@ import { PasswordInputComponent } from '../../../shared/components/password-inpu
 })
 export class RegisterComponent {
   private auth = inject(AuthService);
+  private router = inject(Router);
   readonly i18n = inject(TranslationService);
 
   firstName = '';
-  lastName = '';
-  email = '';
+  login = '';
   password = '';
   loading = signal(false);
   error = signal('');
@@ -75,14 +69,22 @@ export class RegisterComponent {
   onSubmit() {
     this.loading.set(true);
     this.error.set('');
-    this.auth.register({ email: this.email, password: this.password, firstName: this.firstName, lastName: this.lastName }).subscribe({
+    this.auth.register({ login: this.login, password: this.password, firstName: this.firstName }).subscribe({
       next: () => {
         this.loading.set(false);
-        window.location.href = '/onboarding';
+        this.router.navigate(['/chat']);
       },
       error: (err) => {
         this.loading.set(false);
         const msg = err.error?.message;
+        if (err.status === 409) {
+          this.error.set(this.i18n.t('auth.emailTaken'));
+          return;
+        }
+        if (msg === 'Enter a valid email or phone number') {
+          this.error.set(this.i18n.t('auth.badLogin'));
+          return;
+        }
         this.error.set(Array.isArray(msg) ? msg.join(', ') : msg ?? this.i18n.t('auth.registerError'));
       },
     });

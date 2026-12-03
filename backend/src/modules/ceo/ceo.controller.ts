@@ -4,7 +4,7 @@ import { Transform } from 'class-transformer';
 import { IsBoolean, IsNumber, IsOptional, IsString, MinLength } from 'class-validator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
-import { Roles } from '../../common/decorators/auth.decorators';
+import { Roles, RequiresManagement } from '../../common/decorators/auth.decorators';
 import { CeoDecisionStatus, UserRole } from '@prisma/client';
 import { CeoService } from './ceo.service';
 import { User } from '../../common/decorators/user.decorator';
@@ -120,6 +120,7 @@ export class CeoController {
     return this.ceo.createKpi(companyId, dto.employeeId, dto.name, dto.planValue, dto.factValue, dto.unit);
   }
 
+  @RequiresManagement()
   @Post('companies/:companyId/decisions/:decisionId')
   decide(
     @Param('companyId') companyId: string,

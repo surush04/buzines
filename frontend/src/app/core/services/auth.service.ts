@@ -6,7 +6,8 @@ import { environment } from '../../../environments/environment';
 
 export interface User {
   id: string;
-  email: string;
+  email: string | null;
+  phone?: string | null;
   firstName: string;
   lastName: string;
   role: string;
@@ -45,7 +46,7 @@ export class AuthService {
       );
   }
 
-  register(data: { email: string; password: string; firstName: string; lastName: string }) {
+  register(data: { login: string; password: string; firstName: string }) {
     return this.http
       .post<AuthResponse>(`${environment.apiUrl}/auth/register`, data)
       .pipe(tap((res) => this.setSession(res)));

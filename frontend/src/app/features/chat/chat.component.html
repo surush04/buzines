@@ -1,0 +1,159 @@
+<div class="wrap">
+  <aside class="side" [class.open]="sidebar()">
+    <div class="brand"><img src="brand/ceo-ai-logo.png" alt="" /><div><b>CEO AI</b><span>AI Assistant</span></div></div>
+    <button type="button" class="new" (click)="newChat()"><app-icon name="plus" />{{ 'chat.new' | t }}</button>
+    <p class="cap">{{ 'chat.history' | t }}</p>
+    <div class="rows">
+      @for (row of rows(); track row.id) {
+        <div class="row" [class.on]="active()?.id === row.id" (click)="open(row.id)">
+          @if (editingId() === row.id) {
+            <input [(ngModel)]="title" maxlength="120" (click)="$event.stopPropagation()" (keydown.enter)="saveTitle(row)" (keydown.escape)="editingId.set(null)" (blur)="saveTitle(row)" />
+          } @else {
+            <button type="button" class="name">
+              @if (row.kind === 'DIAGNOSTIC') { <app-icon name="star" /> }
+              {{ row.title }}
+            </button>
+            <button type="button" class="mini" [attr.aria-label]="'chat.rename' | t" (click)="startRename(row, $event)"><app-icon name="pencil" /></button>
+            <button type="button" class="mini" [attr.aria-label]="'chat.delete' | t" (click)="removeRow(row, $event)"><app-icon name="trash" /></button>
+          }
+        </div>
+      } @empty {
+        <p class="none">{{ 'chat.noHistory' | t }}</p>
+      }
+    </div>
+    <div class="foot">
+      @if (hasCompany()) { <a routerLink="/commands"><app-icon name="home" />{{ 'chat.toPanel' | t }}</a> }
+      <a routerLink="/plans"><app-icon name="coins" />{{ 'chat.plans' | t }}</a>
+      <button type="button" (click)="settingsOpen.set(true); sidebar.set(false)"><app-icon name="gear" />{{ 'chat.settings' | t }}</button>
+      <button type="button" (click)="logout()"><app-icon name="logout" />{{ 'layout.logout' | t }}</button>
+    </div>
+  </aside>
+  @if (sidebar()) { <div class="shade" (click)="sidebar.set(false)"></div> }
+
+  <section class="main">
+    <header>
+      <button type="button" class="burger" [attr.aria-label]="'chat.history' | t" (click)="sidebar.set(true)"><app-icon name="menu" /></button>
+      <div class="head-title">
+        <b>{{ active()?.title ?? 'AI Assistant' }}</b>
+        @if (diagnostic()) { <span>AI Management</span> }
+      </div>
+      <button type="button" class="manage" [title]="'chat.manageHint' | t" (click)="invite()">
+        <app-icon name="star" /><span class="long">{{ (openSession() ? 'chat.manageContinue' : 'chat.manage') | t }}</span><span class="short">AI</span>
+      </button>
+    </header>
+
+    @for (n of notices(); track n.id) {
+      <button type="button" class="notice" (click)="openNotice(n)"><app-icon name="bell" />{{ 'notice.' + n.kind | t }}</button>
+    }
+
+    <div class="scroll" #scroller>
+      <div class="col">
+        @if (!active() && !sending() && !inviting()) {
+          <div class="hello">
+            <img src="brand/ceo-ai-logo.png" alt="" />
+            <h1>{{ 'chat.hello' | t: { name: name() } }}</h1>
+            <p>{{ 'chat.helloLead' | t }}</p>
+            <div class="sugs">
+              @for (s of suggestions; track s) { <button type="button" (click)="use(s)">{{ s | t }}</button> }
+            </div>
+            <button type="button" class="card" (click)="invite()">
+              <app-icon name="org" />
+              <span><b>{{ (openSession() ? 'chat.manageContinue' : 'chat.manageFull') | t }}</b>{{ 'chat.manageHint' | t }}</span>
+              <app-icon name="arrow" />
+            </button>
+          </div>
+        }
+
+        @for (m of messages(); track m.id) {
+          <div class="msg" [class.me]="m.fromUser">
+            <div class="bubble">{{ clean(m.content) }}</div>
+            @for (a of m.attachments; track a.id) { <span class="file"><app-icon name="clip" />{{ a.name }}</span> }
+          </div>
+        }
+        @if (sending(); as s) { <div class="msg me"><div class="bubble">{{ s }}</div></div> }
+        @if (busy()) { <div class="msg"><div class="bubble dots"><i></i><i></i><i></i></div></div> }
+
+        @if (inviting()) {
+          <div class="invite">
+            <p>{{ 'chat.inviteText' | t }}</p>
+            <div class="btns">
+              <button type="button" class="gold" [disabled]="busy()" (click)="startDiagnostic()">{{ 'chat.inviteStart' | t }}</button>
+              <button type="button" class="plain" (click)="inviting.set(false)">{{ 'chat.inviteStay' | t }}</button>
+            </div>
+          </div>
+        }
+
+        @if (diagnostic(); as d) {
+          @if (d.status === 'PROPOSED' && d.proposal) {
+            <app-proposal [session]="d" (changed)="session.set($event)" (approved)="approved($event)" (reopen)="reopen()" />
+          } @else {
+            <app-diagnostic-panel [session]="d" [busy]="busy()" (confirm)="confirmSummary()" (edit)="back($event)" (retry)="retryAnalysis()" (reopen)="reopen()" />
+          }
+          @if (d.status === 'PROVISIONED') {
+            <a class="gold big" routerLink="/commands">{{ 'chat.toPanel' | t }}</a>
+          }
+        }
+
+        @if (failed()) {
+          <div class="err">{{ 'chat.err.ai' | t }} <button type="button" (click)="retry()">{{ 'chat.retry' | t }}</button></div>
+        }
+        @if (error()) { <div class="err">{{ error() }}</div> }
+      </div>
+    </div>
+
+    <footer>
+      <div class="col">
+        @if (asking()) {
+          <div class="steps">
+            <button type="button" [disabled]="busy() || !diagnostic()!.canGoBack" (click)="back()">← {{ 'diag.back' | t }}</button>
+            <button type="button" [disabled]="busy()" (click)="skip()">{{ 'diag.skip' | t }}</button>
+            <button type="button" (click)="later()">{{ 'diag.later' | t }}</button>
+          </div>
+        }
+        @if (files().length || uploading()) {
+          <div class="files">
+            @for (f of files(); track f.id) {
+              <span class="file"><app-icon name="clip" />{{ f.name }}<button type="button" [attr.aria-label]="'chat.delete' | t" (click)="dropFile(f.id)"><app-icon name="close" /></button></span>
+            }
+            @if (uploading()) { <span class="file">…</span> }
+          </div>
+        }
+        <form class="box" (ngSubmit)="submit()">
+          <label class="clip" [attr.aria-label]="'chat.attach' | t" [title]="'chat.attach' | t">
+            <app-icon name="clip" />
+            <input type="file" accept=".txt,.md,.csv,.tsv,.json,.pdf,.docx" (change)="onFiles($event)" />
+          </label>
+          <textarea rows="1" name="text" maxlength="8000" [(ngModel)]="text" [placeholder]="(asking() ? 'diag.placeholder' : 'chat.placeholder') | t" [disabled]="diagnostic()?.status === 'ANALYZING'" (keydown)="onKey($event)"></textarea>
+          <button type="submit" class="send" [disabled]="busy() || uploading() || !text.trim()" [attr.aria-label]="'chat.send' | t"><app-icon name="up" /></button>
+        </form>
+      </div>
+    </footer>
+  </section>
+
+  @if (settingsOpen()) {
+    <div class="shade top" (click)="settingsOpen.set(false)"></div>
+    <div class="modal" role="dialog">
+      <h2>{{ 'chat.settings' | t }}</h2>
+      <app-language-switcher />
+      <label>{{ 'chat.style' | t }}
+        <select [(ngModel)]="settings.style">
+          @for (o of ['business', 'friendly', 'direct']; track o) { <option [ngValue]="o">{{ 'chat.style.' + o | t }}</option> }
+        </select>
+      </label>
+      <label>{{ 'chat.length' | t }}
+        <select [(ngModel)]="settings.length">
+          @for (o of ['short', 'normal', 'detailed']; track o) { <option [ngValue]="o">{{ 'chat.length.' + o | t }}</option> }
+        </select>
+      </label>
+      <label>{{ 'chat.instructions' | t }}<textarea rows="3" maxlength="1000" [(ngModel)]="settings.instructions"></textarea></label>
+      <button type="button" class="gold" (click)="saveSettings()">{{ 'chat.save' | t }}</button>
+      <details>
+        <summary>{{ 'chat.deleteAccount' | t }}</summary>
+        <p>{{ 'chat.deleteAccountHint' | t }}</p>
+        <input type="password" autocomplete="current-password" [(ngModel)]="deletePassword" [placeholder]="'auth.password' | t" />
+        <button type="button" class="danger" [disabled]="!deletePassword" (click)="deleteAccount()">{{ 'chat.deleteAccount' | t }}</button>
+        @if (error()) { <p class="err">{{ error() }}</p> }
+      </details>
+    </div>
+  }
+</div>

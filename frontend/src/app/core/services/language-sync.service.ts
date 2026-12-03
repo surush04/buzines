@@ -20,14 +20,6 @@ export class LanguageSyncService {
     };
 
     const id = this.companyContext.companyId();
-    if (id) {
-      push(id);
-      return;
-    }
-
-    this.companyContext.ensureCompany().subscribe({
-      next: (companyId) => push(companyId),
-      error: () => {},
-    });
+    if (id) push(id);
   }
 }

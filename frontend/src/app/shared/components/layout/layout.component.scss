@@ -172,3 +172,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid #c99a41; outline-offs
 @media (max-width: 1023px) {
   .menu { position: absolute; bottom: 100%; left: 0; }
 }
+
+.demo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 24px; background: #fdf0d0; color: #5c430b; font-size: 13px; }
+.demo a { padding: 6px 14px; border-radius: 10px; background: #1c1915; color: #fff; font-weight: 700; }
+.demo { flex: none; }

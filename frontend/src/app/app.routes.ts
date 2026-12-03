@@ -1,7 +1,16 @@
+import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
-import { adminGuard, authGuard, employeeGuard, guestGuard, onboardingGuard } from './core/guards/auth.guard';
+import { adminGuard, authGuard, employeeGuard, guestGuard, companyGuard } from './core/guards/auth.guard';
+import { AuthService } from './core/services/auth.service';
 
 export const routes: Routes = [
+  {
+    // Guests see the landing page first; signed-in users fall through to the app.
+    path: '',
+    pathMatch: 'full',
+    canMatch: [() => !inject(AuthService).isAuthenticated()],
+    loadComponent: () => import('./features/landing/landing.component').then(m => m.LandingComponent),
+  },
   {
     path: 'auth',
     canActivate: [guestGuard],
@@ -17,13 +26,19 @@ export const routes: Routes = [
     loadComponent: () => import('./features/work/work.component').then(m => m.WorkComponent),
   },
   {
-    path: 'onboarding',
+    path: 'chat',
     canActivate: [authGuard, adminGuard],
-    loadComponent: () => import('./features/onboarding/onboarding.component').then(m => m.OnboardingComponent),
+    loadComponent: () => import('./features/chat/chat.component').then(m => m.ChatComponent),
   },
   {
+    path: 'plans',
+    canActivate: [authGuard, adminGuard],
+    loadComponent: () => import('./features/plans/plans.component').then(m => m.PlansComponent),
+  },
+  { path: 'onboarding', redirectTo: 'chat' },
+  {
     path: '',
-    canActivate: [authGuard, adminGuard, onboardingGuard],
+    canActivate: [authGuard, adminGuard, companyGuard],
     loadComponent: () => import('./shared/components/layout/layout.component').then(m => m.LayoutComponent),
     children: [
       { path: 'commands', loadComponent: () => import('./features/commands/commands.component').then(m => m.CommandsComponent) },
@@ -42,5 +57,5 @@ export const routes: Routes = [
       { path: '', redirectTo: 'commands', pathMatch: 'full' },
     ],
   },
-  { path: '**', redirectTo: 'auth/login' },
+  { path: '**', redirectTo: '' },
 ];

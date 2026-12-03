@@ -3,6 +3,7 @@ import {
   UnauthorizedException,
   ConflictException,
   BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
@@ -10,6 +11,7 @@ import * as bcrypt from 'bcrypt';
 import { randomBytes } from 'crypto';
 import { UserRole } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { parseLogin } from './login-id';
 import {
   RegisterDto,
   LoginDto,
@@ -26,23 +28,27 @@ export class AuthService {
   ) {}
 
   async register(dto: RegisterDto) {
-    const existing = await this.prisma.user.findUnique({
-      where: { email: dto.email.toLowerCase() },
-    });
-    if (existing) throw new ConflictException('Email already registered');
+    const { email, phone } = parseLogin(dto.login);
+    if (!email && !phone) throw new BadRequestException('Enter a valid email or phone number');
+    const existing = await this.prisma.user.findFirst({ where: email ? { email } : { phone } });
+    if (existing) throw new ConflictException('Account already registered');
 
     const passwordHash = await bcrypt.hash(dto.password, 12);
     const user = await this.prisma.user.create({
       data: {
-        email: dto.email.toLowerCase(),
+        email,
+        phone,
         passwordHash,
-        firstName: dto.firstName,
-        lastName: dto.lastName,
-        role: dto.role ?? UserRole.COMPANY_OWNER,
+        firstName: dto.firstName.trim(),
+        lastName: dto.lastName?.trim() ?? '',
+        // Public registration never grants any other role.
+        role: UserRole.COMPANY_OWNER,
+        subscription: { create: {} },
       },
       select: {
         id: true,
         email: true,
+        phone: true,
         firstName: true,
         lastName: true,
         role: true,
@@ -50,18 +56,7 @@ export class AuthService {
       },
     });
 
-    const role = dto.role ?? UserRole.COMPANY_OWNER;
-    if (role === UserRole.COMPANY_OWNER || role === UserRole.SUPER_ADMIN) {
-      await this.prisma.company.create({
-        data: {
-          name: `${dto.firstName}'s Company`,
-          ownerId: user.id,
-          settings: { create: {} },
-          aiSettings: { create: {} },
-        },
-      });
-    }
-
+    // The company is created only after the diagnostics, when the owner approves it.
     const tokens = await this.generateTokens(user.id, user.email, user.role);
     return { user, ...tokens };
   }
@@ -71,6 +66,8 @@ export class AuthService {
   }
 
   private async findUserByEmail(email: string) {
+    const { phone } = parseLogin(email);
+    if (phone) return this.prisma.user.findUnique({ where: { phone } });
     const normalized = this.normalizeEmail(email);
     const exact = await this.prisma.user.findUnique({
       where: { email: normalized },
@@ -78,7 +75,7 @@ export class AuthService {
     if (exact) return exact;
 
     const users = await this.prisma.user.findMany();
-    const matched = users.find((u) => this.normalizeEmail(u.email) === normalized);
+    const matched = users.find((u) => u.email && this.normalizeEmail(u.email) === normalized);
     if (matched) return matched;
 
     const latinOwnerLogins = new Set(['surush@gmail.com', 'admin@buzines.tj', 'admin@gmail.com']);
@@ -112,6 +109,7 @@ export class AuthService {
       user: {
         id: user.id,
         email: user.email,
+        phone: user.phone,
         firstName: user.firstName,
         lastName: user.lastName,
         role: user.role,
@@ -143,19 +141,9 @@ export class AuthService {
     return { message: 'Logged out successfully' };
   }
 
-  async forgotPassword(dto: ForgotPasswordDto) {
-    const user = await this.prisma.user.findUnique({
-      where: { email: dto.email.toLowerCase() },
-    });
-    if (!user) {
-      return { message: 'If the email exists, a reset link has been sent' };
-    }
-    // TODO: Send email with reset token
-    const resetToken = randomBytes(32).toString('hex');
-    return {
-      message: 'If the email exists, a reset link has been sent',
-      resetToken, // Remove in production — only for dev
-    };
+  /** No mail provider is connected yet. The answer is the same for every address. */
+  forgotPassword(_dto: ForgotPasswordDto) {
+    return { message: 'If the email exists, a reset link has been sent' };
   }
 
   async getProfile(userId: string) {
@@ -164,6 +152,7 @@ export class AuthService {
       select: {
         id: true,
         email: true,
+        phone: true,
         firstName: true,
         lastName: true,
         role: true,
@@ -181,7 +170,32 @@ export class AuthService {
     return user;
   }
 
-  private async generateTokens(userId: string, email: string, role: UserRole) {
+  /** Deletes the account together with its companies and everything stored for them. */
+  async deleteAccount(userId: string, password: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+      throw new ForbiddenException('Wrong password');
+    }
+    if (user.role !== UserRole.COMPANY_OWNER) {
+      throw new ForbiddenException('Only the company owner can delete the account');
+    }
+    await this.prisma.$transaction(async (tx) => {
+      const companies = await tx.company.findMany({ where: { ownerId: userId }, select: { id: true } });
+      const companyId = { in: companies.map((c) => c.id) };
+      // These relations have no cascade of their own.
+      await tx.adminDirective.deleteMany({ where: { companyId } });
+      await tx.department.updateMany({ where: { companyId }, data: { managerId: null } });
+      await tx.employee.updateMany({ where: { companyId }, data: { managerId: null, departmentId: null, userId: null } });
+      await tx.project.updateMany({ where: { companyId }, data: { departmentId: null } });
+      await tx.task.updateMany({ where: { project: { companyId } }, data: { parentTaskId: null } });
+      await tx.company.deleteMany({ where: { id: companyId } });
+      await tx.businessMemory.updateMany({ where: { editedById: userId }, data: { editedById: null } });
+      await tx.user.delete({ where: { id: userId } });
+    });
+    return { deleted: true };
+  }
+
+  private async generateTokens(userId: string, email: string | null, role: UserRole) {
     const payload = { sub: userId, email, role };
 
     const accessToken = await this.jwtService.signAsync(payload, {

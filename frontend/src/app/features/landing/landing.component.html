@@ -1,0 +1,96 @@
+<div class="page">
+  <div class="scene" aria-hidden="true">
+    <img class="scene-img" src="brand/ceo-ai-hero.jpg" alt="" />
+    <div class="veil"></div>
+    <div class="floor"></div>
+    <svg class="waves" viewBox="0 0 600 260" fill="none" preserveAspectRatio="none">
+      <path d="M0 60C70 80 130 135 220 160S430 180 600 150" />
+      <path d="M0 190C90 150 160 140 260 165S470 205 600 180" />
+    </svg>
+  </div>
+
+  <header class="top">
+    <a routerLink="/" class="brand">
+      <img src="brand/ceo-ai-logo.png" alt="" />
+      <span>CEO AI</span>
+    </a>
+    <span class="sep"></span>
+
+    <nav class="nav">
+      @for (d of dropdowns; track d.id) {
+        <div class="drop">
+          <button type="button" [attr.aria-expanded]="openMenu() === d.id" (click)="toggle(d.id, $event)">
+            {{ d.key | t }} <app-icon name="chevron" class="chev" />
+          </button>
+          @if (openMenu() === d.id) {
+            <div class="menu">
+              @for (item of d.items; track item) {
+                <a routerLink="/auth/login">{{ item | t }}</a>
+              }
+            </div>
+          }
+        </div>
+      }
+      @for (link of links; track link) {
+        <button type="button" (click)="showSoon()">{{ link | t }}</button>
+      }
+    </nav>
+
+    <div class="actions">
+      <div class="drop">
+        <button type="button" class="lang" [attr.aria-expanded]="openMenu() === 'lang'" (click)="toggle('lang', $event)">
+          <app-icon name="globe" /> {{ i18n.langLabel(i18n.lang()) }} <app-icon name="chevron" class="chev" />
+        </button>
+        @if (openMenu() === 'lang') {
+          <div class="menu menu-right">
+            @for (lang of langs; track lang) {
+              <button type="button" [class.active]="lang === i18n.lang()" (click)="setLang(lang)">{{ i18n.langLabel(lang) }}</button>
+            }
+          </div>
+        }
+      </div>
+      <a routerLink="/auth/login" class="btn-login">{{ 'auth.login' | t }}</a>
+      <a routerLink="/auth/register" class="btn-dark">{{ 'landing.requestDemo' | t }} <app-icon name="arrow" /></a>
+    </div>
+  </header>
+
+  <main class="hero">
+    <span class="badge">{{ 'landing.badge' | t }}</span>
+    <h1>{{ 'landing.title1' | t }}<br />{{ 'landing.title2' | t }}</h1>
+    <p class="lead">{{ 'landing.lead' | t }}</p>
+    <div class="cta">
+      <a routerLink="/auth/register" class="btn-gold">{{ 'landing.start' | t }} <app-icon name="arrow" /></a>
+      <button type="button" class="btn-outline" (click)="showSoon()">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3.500 20 12 6 20.500z" /></svg>
+        {{ 'landing.watchDemo' | t }} <small>{{ 'landing.demoLength' | t }}</small>
+      </button>
+    </div>
+    <ul class="benefits">
+      @for (b of benefits; track b.icon) {
+        <li>
+          <app-icon [name]="b.icon" />
+          <span><b>{{ b.top | t }}</b>{{ b.bottom | t }}</span>
+        </li>
+      }
+    </ul>
+  </main>
+
+  <div class="cards">
+    @for (c of cards; track c.key) {
+      <div class="card" [class]="c.cls"><app-icon [name]="c.icon" /><span>{{ c.key | t }}</span></div>
+    }
+  </div>
+
+  <section class="stats">
+    @for (s of stats; track s.key) {
+      <div class="stat">
+        <app-icon [name]="s.icon" />
+        <span><b>{{ s.value }}</b>{{ s.key | t }}</span>
+      </div>
+    }
+  </section>
+
+  @if (notice()) {
+    <div class="notice" role="status">{{ 'landing.soon' | t }}</div>
+  }
+</div>

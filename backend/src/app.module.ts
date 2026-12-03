@@ -16,6 +16,9 @@ import { CeoModule } from './modules/ceo/ceo.module';
 import { AssistantModule } from './modules/assistant/assistant.module';
 import { StrategyModule } from './modules/strategy/strategy.module';
 import { BosModule } from './modules/bos/bos.module';
+import { BillingModule } from './modules/billing/billing.module';
+import { JourneyModule } from './modules/journey/journey.module';
+import { TenantGuard } from './common/guards/tenant.guard';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { HealthController } from './health.controller';
 
@@ -36,12 +39,18 @@ import { HealthController } from './health.controller';
     BosModule,
     AssistantModule,
     StrategyModule,
+    BillingModule,
+    JourneyModule,
   ],
   controllers: [HealthController],
   providers: [
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: TenantGuard,
     },
   ],
 })

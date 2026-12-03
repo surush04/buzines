@@ -28,7 +28,7 @@
 }
 
 @media (min-width: 1280px) {
-  :host { height: 100dvh; }
+  :host { height: 100%; }
 }
 @media (max-width: 1500px) {
   :host { font-size: 12px; }

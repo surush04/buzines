@@ -23,7 +23,7 @@ import {
 import { MemoryKind, MemoryProvenance, UserRole, VerificationStatus } from '@prisma/client';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
-import { Roles } from '../../common/decorators/auth.decorators';
+import { Roles, RequiresManagement } from '../../common/decorators/auth.decorators';
 import { User } from '../../common/decorators/user.decorator';
 import { CompanyAccessService, DIRECTOR_ROLES } from './access.service';
 import { OpsService } from './ops.service';
@@ -377,6 +377,7 @@ export class IntegrationHubController {
     return this.hub.list(companyId);
   }
 
+  @RequiresManagement()
   @Post('companies/:companyId/:type/connect')
   async connect(
     @Param('companyId') companyId: string,

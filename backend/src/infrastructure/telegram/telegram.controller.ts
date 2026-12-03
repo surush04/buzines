@@ -1,3 +1,4 @@
+import { RequiresManagement } from '../../common/decorators/auth.decorators';
 import { Controller, Post, Get, Body, Param, BadRequestException } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { TelegramUserService } from './telegram-user.service';
@@ -20,6 +21,7 @@ export class TelegramController {
     return this.telegramUser.getApiCredentialsStatus(companyId);
   }
 
+  @RequiresManagement()
   @Post('companies/:companyId/api-credentials')
   @ApiOperation({ summary: 'Save Telegram API ID and Hash from admin panel' })
   async saveApiCredentials(
@@ -34,6 +36,7 @@ export class TelegramController {
     }
   }
 
+  @RequiresManagement()
   @Post('companies/:companyId/user/send-code')
   @ApiOperation({ summary: 'Send OTP to connect personal Telegram' })
   async userSendCode(
@@ -48,6 +51,7 @@ export class TelegramController {
     }
   }
 
+  @RequiresManagement()
   @Post('companies/:companyId/user/confirm')
   @ApiOperation({ summary: 'Confirm OTP — connect personal Telegram' })
   async userConfirm(

@@ -1,4 +1,4 @@
-import { Controller, Post, Body, Get, HttpCode, HttpStatus } from '@nestjs/common';
+import { Controller, Post, Body, Delete, Get, HttpCode, HttpStatus } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import {
@@ -6,6 +6,7 @@ import {
   LoginDto,
   RefreshTokenDto,
   ForgotPasswordDto,
+  DeleteAccountDto,
 } from './dto/auth.dto';
 import { Public } from '../../common/decorators/auth.decorators';
 import { User } from '../../common/decorators/user.decorator';
@@ -59,5 +60,12 @@ export class AuthController {
   @ApiOperation({ summary: 'Get current user profile' })
   getProfile(@User('sub') userId: string) {
     return this.authService.getProfile(userId);
+  }
+
+  @Delete('me')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Delete the account and all of its data' })
+  deleteAccount(@User('sub') userId: string, @Body() dto: DeleteAccountDto) {
+    return this.authService.deleteAccount(userId, dto.password);
   }
 }
