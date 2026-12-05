@@ -46,7 +46,7 @@ export class BillingService {
     const sub = await this.prisma.subscription.findUnique({ where: { userId } });
     return {
       current,
-      periodEnd: current === PlanCode.FREE ? null : (sub?.periodEnd ?? null),
+      periodEnd: current === PlanCode.FREE || !this.billingEnabled ? null : (sub?.periodEnd ?? null),
       paymentsReady: this.paymentsReady,
       currency: this.currency,
       periodDays: PERIOD_DAYS,
@@ -54,7 +54,13 @@ export class BillingService {
     };
   }
 
+  /** With BILLING_ENABLED off (the default) everyone has full access and no plan is asked for. */
+  get billingEnabled(): boolean {
+    return this.config.get<boolean>('billing.enabled') ?? false;
+  }
+
   async planOf(userId: string): Promise<PlanCode> {
+    if (!this.billingEnabled) return PlanCode.LEGACY;
     return effectivePlan(await this.prisma.subscription.findUnique({ where: { userId } }));
   }
 
@@ -68,6 +74,7 @@ export class BillingService {
   }
 
   managedCompanies(): Prisma.CompanyWhereInput {
+    if (!this.billingEnabled) return {};
     const managed = (Object.keys(PLANS) as PlanCode[]).filter((p) => PLANS[p].management);
     return {
       owner: {

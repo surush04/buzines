@@ -101,38 +101,6 @@
     </div>
     <div class="time"></div>
   }
-
-  @if (focus(); as p) {
-    <div class="ai">
-      <span class="logo small"><ng-container [ngTemplateOutlet]="star" /></span>
-      <div class="progress">
-        <div class="stats">
-          <p class="sub">{{ p.name }}</p>
-          <p class="title">{{ 'ceoChat.progress' | t }}: {{ p.progress }}%</p>
-          <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="p.progress"><div [style.width.%]="p.progress"></div></div>
-          <ul>
-            <li><app-icon class="icon good" name="up" /><span>{{ 'ceoChat.inProgress' | t }}</span><b>{{ p.stats.inProgress }}</b></li>
-            <li><app-icon class="icon" [class.bad]="p.stats.overdue" name="warn" /><span>{{ 'ceoChat.overdue' | t }}</span><b [class.bad]="p.stats.overdue">{{ p.stats.overdue }}</b></li>
-            <li><app-icon class="icon" [class.bad]="p.stats.blocked" name="close" /><span>{{ 'ceoChat.blocked' | t }}</span><b [class.bad]="p.stats.blocked">{{ p.stats.blocked }}</b></li>
-            <li><app-icon class="icon good" name="check" /><span>{{ 'ceoChat.tasksDone' | t }}</span><b>{{ p.stats.done }}/{{ p.stats.total }}</b></li>
-          </ul>
-        </div>
-        <div class="rec">
-          @if (advice(); as a) {
-            <p class="rec-title"><span class="bolt"><app-icon name="bolt" /></span>{{ 'ceoChat.recommendation' | t }}</p>
-            <p class="rec-text"><b>{{ 'rec.problem.' + a.code | t: a.params }}</b> {{ 'rec.action.' + a.code | t: a.params }}</p>
-            <p class="rec-text sub">
-              {{ 'rec.responsible' | t }}: {{ a.responsible ?? ('rec.nobody' | t) }} · {{ 'rec.due' | t }}: {{ a.due | date: 'dd.MM.yyyy' }}
-              @if (a.expectedProgress !== null) { · {{ 'rec.expected' | t }}: {{ p.progress }}% → {{ a.expectedProgress }}% }
-            </p>
-          }
-          <div class="rec-foot">
-            <button type="button" class="dark-btn" (click)="togglePin.emit(p)">{{ (p.pinned ? 'ceoChat.unpin' : 'ceoChat.pin') | t }}</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  }
 </div>
 
 <footer class="foot">

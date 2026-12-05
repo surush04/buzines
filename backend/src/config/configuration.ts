@@ -27,6 +27,8 @@ export default () => ({
     provider: process.env.AI_PROVIDER ?? 'auto',
   },
   billing: {
+    /** Off by default: no plan limits, nobody is asked to buy a plan. */
+    enabled: process.env.BILLING_ENABLED === 'true',
     currency: process.env.PLAN_CURRENCY ?? 'TJS',
     /** A plan without a price cannot be bought. */
     priceStart: process.env.PLAN_PRICE_START ?? '',

@@ -61,30 +61,6 @@ export class CeoChatComponent implements OnInit {
   readonly initial = computed(() => (this.userName().trim()[0] ?? '?').toUpperCase());
   readonly state = computed(() => (this.offline() ? 'error' : (this.ai()?.state ?? null)));
 
-  /** The project created last in this dialogue, else a pinned one, else the one in most trouble. */
-  readonly focus = computed<HomeProject | null>(() => {
-    const projects = this.projects();
-    const created = [...this.messages()]
-      .reverse()
-      .map((m) => m.action?.createdProjectId)
-      .find((id) => id && projects.some((p) => p.id === id));
-    const open = projects.filter((p) => ['new', 'planned', 'work', 'attention'].includes(p.status));
-    return (
-      projects.find((p) => p.id === created) ??
-      open.find((p) => p.pinned) ??
-      open.find((p) => p.status === 'attention') ??
-      open[0] ??
-      null
-    );
-  });
-
-  readonly advice = computed(() => {
-    const project = this.focus();
-    return this.recommendations().find((r) => r.projectId === project?.id) ?? null;
-  });
-
-  private readonly focusId = computed(() => this.focus()?.id);
-
   constructor() {
     inject(DestroyRef).onDestroy(() => {
       this.destroyed = true;
@@ -95,7 +71,6 @@ export class CeoChatComponent implements OnInit {
     effect(() => {
       this.messages();
       this.sending();
-      this.focusId();
       setTimeout(() => {
         const el = this.body()?.nativeElement;
         el?.scrollTo({ top: el.scrollHeight });
