@@ -234,18 +234,26 @@ model RefreshToken {
 // ─── Company & Organization ──────────────────────────────────────────────────
 
 model Company {
-  id             String   @id @default(uuid())
+  id             String    @id @default(uuid())
   name           String
   description    String?
   industry       String?
-  businessType   String?  @map("business_type")
-  teamSize       Int?     @map("team_size")
-  onboardingDone Boolean  @default(false) @map("onboarding_done")
-  timezone       String   @default("UTC")
-  logoUrl        String?  @map("logo_url")
-  ownerId        String   @map("owner_id")
-  createdAt      DateTime @default(now()) @map("created_at")
-  updatedAt      DateTime @updatedAt @map("updated_at")
+  businessType   String?   @map("business_type")
+  teamSize       Int?      @map("team_size")
+  onboardingDone Boolean   @default(false) @map("onboarding_done")
+  timezone       String    @default("UTC")
+  logoUrl        String?   @map("logo_url")
+  foundedAt      DateTime? @map("founded_at")
+  country        String?
+  city           String?
+  address        String?
+  phone          String?
+  email          String?
+  website        String?
+  currency       String    @default("TJS")
+  ownerId        String    @map("owner_id")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
 
   owner                  User                    @relation("CompanyOwner", fields: [ownerId], references: [id])
   departments            Department[]
@@ -282,6 +290,10 @@ model Company {
   positions              Position[]
   kpis                   Kpi[]
   diagnosticSessions     DiagnosticSession[]
+  regulations            Regulation[]
+  knowledgeFolders       KnowledgeFolder[]
+  knowledgeDocuments     KnowledgeDocument[]
+  orgSnapshots           OrgSnapshot[]
 
   @@map("companies")
 }
@@ -408,20 +420,32 @@ model AiSettings {
 }
 
 model Department {
-  id          String   @id @default(uuid())
-  companyId   String   @map("company_id")
-  name        String
-  description String?
-  managerId   String?  @map("manager_id")
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  id             String         @id @default(uuid())
+  companyId      String         @map("company_id")
+  name           String
+  description    String?
+  managerId      String?        @map("manager_id")
+  parentId       String?        @map("parent_id")
+  kind           DepartmentKind @default(DEPARTMENT)
+  /// Main functions of the unit
+  functions      String?
+  /// Results the unit answers for
+  responsibility String?
+  /// Archived units leave the active structure; their history stays
+  archivedAt     DateTime?      @map("archived_at")
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
 
-  company   Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  manager   Employee?  @relation("DepartmentManager", fields: [managerId], references: [id])
-  employees Employee[] @relation("DepartmentEmployees")
-  projects  Project[]
-  positions Position[]
-  kpis      Kpi[]
+  company            Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  manager            Employee?           @relation("DepartmentManager", fields: [managerId], references: [id])
+  parent             Department?         @relation("DepartmentTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children           Department[]        @relation("DepartmentTree")
+  employees          Employee[]          @relation("DepartmentEmployees")
+  projects           Project[]
+  positions          Position[]
+  kpis               Kpi[]
+  regulations        Regulation[]
+  knowledgeDocuments KnowledgeDocument[]
 
   @@unique([companyId, name])
   @@map("departments")
@@ -454,6 +478,8 @@ model Employee {
   isOnline          Boolean         @default(false) @map("is_online")
   lastActiveAt      DateTime?       @map("last_active_at")
   hiredAt           DateTime?       @map("hired_at")
+  duties            String?
+  authorities       String?
   createdAt         DateTime        @default(now()) @map("created_at")
   updatedAt         DateTime        @updatedAt @map("updated_at")
 
@@ -479,6 +505,7 @@ model Employee {
   completionReports  CompletionReport[]
   capacity           EmployeeCapacity?
   positions          Position[]
+  regulations        Regulation[]        @relation("RegulationResponsible")
 
   @@unique([companyId, email])
   @@map("employees")
@@ -1408,6 +1435,10 @@ model BusinessProfile {
   geography  String?
   audience   String?
   directions String?
+  /// Problem the business solves for its customers
+  problem    String?
+  /// Competitive advantage
+  advantage  String?
   branches   String?
   /// Findings of the analysis with source, date, type and confidence
   findings   Json     @default("[]")
@@ -1422,23 +1453,28 @@ model BusinessProfile {
 
 /// A place in the organization; employeeId stays empty until a person is assigned
 model Position {
-  id               String   @id @default(uuid())
-  companyId        String   @map("company_id")
-  departmentId     String?  @map("department_id")
-  reportsToId      String?  @map("reports_to_id")
-  employeeId       String?  @map("employee_id")
+  id               String    @id @default(uuid())
+  companyId        String    @map("company_id")
+  departmentId     String?   @map("department_id")
+  reportsToId      String?   @map("reports_to_id")
+  employeeId       String?   @map("employee_id")
   title            String
   responsibilities String?
-  isHead           Boolean  @default(false) @map("is_head")
-  createdAt        DateTime @default(now()) @map("created_at")
-  updatedAt        DateTime @updatedAt @map("updated_at")
+  isHead           Boolean   @default(false) @map("is_head")
+  authorities      String?
+  requirements     String?
+  responsibility   String?
+  archivedAt       DateTime? @map("archived_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
 
-  company    Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  department Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  employee   Employee?   @relation(fields: [employeeId], references: [id], onDelete: SetNull)
-  reportsTo  Position?   @relation("PositionTree", fields: [reportsToId], references: [id], onDelete: SetNull)
-  reports    Position[]  @relation("PositionTree")
-  kpis       Kpi[]
+  company     Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  department  Department?  @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  employee    Employee?    @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  reportsTo   Position?    @relation("PositionTree", fields: [reportsToId], references: [id], onDelete: SetNull)
+  reports     Position[]   @relation("PositionTree")
+  kpis        Kpi[]
+  regulations Regulation[]
 
   @@index([companyId])
   @@map("positions")
@@ -1531,4 +1567,107 @@ model Payment {
 
   @@index([userId, createdAt])
   @@map("payments")
+}
+
+enum DepartmentKind {
+  DEPARTMENT
+  BRANCH
+  BUSINESS_UNIT
+  DIRECTION
+}
+
+enum RegulationStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+/// Internal rules of the company; every edit keeps the previous version
+model Regulation {
+  id            String           @id @default(uuid())
+  companyId     String           @map("company_id")
+  title         String
+  content       String
+  fileName      String?          @map("file_name")
+  departmentId  String?          @map("department_id")
+  positionId    String?          @map("position_id")
+  responsibleId String?          @map("responsible_id")
+  effectiveAt   DateTime?        @map("effective_at")
+  status        RegulationStatus @default(ACTIVE)
+  version       Int              @default(1)
+  createdAt     DateTime         @default(now()) @map("created_at")
+  updatedAt     DateTime         @updatedAt @map("updated_at")
+
+  company     Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  department  Department?         @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  position    Position?           @relation(fields: [positionId], references: [id], onDelete: SetNull)
+  responsible Employee?           @relation("RegulationResponsible", fields: [responsibleId], references: [id], onDelete: SetNull)
+  versions    RegulationVersion[]
+
+  @@index([companyId, status])
+  @@map("regulations")
+}
+
+model RegulationVersion {
+  id           String   @id @default(uuid())
+  regulationId String   @map("regulation_id")
+  version      Int
+  title        String
+  content      String
+  editedById   String?  @map("edited_by_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  regulation Regulation @relation(fields: [regulationId], references: [id], onDelete: Cascade)
+
+  @@unique([regulationId, version])
+  @@map("regulation_versions")
+}
+
+model KnowledgeFolder {
+  id        String   @id @default(uuid())
+  companyId String   @map("company_id")
+  name      String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, name])
+  @@map("knowledge_folders")
+}
+
+/// A document of the knowledge base; the AI reads only its extracted text
+model KnowledgeDocument {
+  id           String   @id @default(uuid())
+  companyId    String   @map("company_id")
+  folder       String
+  title        String
+  fileName     String   @map("file_name")
+  mimeType     String   @map("mime_type")
+  size         Int
+  /// Extracted text, searched and given to the AI
+  content      String
+  data         Bytes
+  departmentId String?  @map("department_id")
+  uploadedById String?  @map("uploaded_by_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  company    Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  department Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, folder])
+  @@map("knowledge_documents")
+}
+
+/// The org structure as it was before a change, for viewing and restoring
+model OrgSnapshot {
+  id          String   @id @default(uuid())
+  companyId   String   @map("company_id")
+  actorUserId String?  @map("actor_user_id")
+  summary     String
+  data        Json
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, createdAt])
+  @@map("org_snapshots")
 }

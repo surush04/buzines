@@ -91,6 +91,7 @@ export class AuthService {
 
     const valid = await bcrypt.compare(dto.password, user.passwordHash);
     if (!valid) throw new UnauthorizedException('Invalid credentials');
+    await this.assertNotDismissed(user.id);
 
     if (user.twoFactorEnabled) {
       if (!dto.twoFactorCode) {
@@ -129,11 +130,18 @@ export class AuthService {
     }
 
     await this.prisma.refreshToken.deleteMany({ where: { token: dto.refreshToken } });
+    await this.assertNotDismissed(stored.user.id);
     return this.generateTokens(
       stored.user.id,
       stored.user.email,
       stored.user.role,
     );
+  }
+
+  /** A person removed from the company in the org structure can no longer sign in. */
+  private async assertNotDismissed(userId: string) {
+    const profile = await this.prisma.employee.findUnique({ where: { userId }, select: { status: true } });
+    if (profile?.status === 'TERMINATED') throw new UnauthorizedException('Access disabled');
   }
 
   async logout(refreshToken: string) {

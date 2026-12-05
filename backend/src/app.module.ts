@@ -21,6 +21,7 @@ import { JourneyModule } from './modules/journey/journey.module';
 import { TenantGuard } from './common/guards/tenant.guard';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { HealthController } from './health.controller';
+import { OrgModule } from './modules/org/org.controller';
 
 @Module({
   imports: [
@@ -41,6 +42,7 @@ import { HealthController } from './health.controller';
     StrategyModule,
     BillingModule,
     JourneyModule,
+    OrgModule,
   ],
   controllers: [HealthController],
   providers: [

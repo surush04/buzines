@@ -383,8 +383,7 @@ export class AssistantService {
   }
 
   private async askLlm(companyId: string, conversationId: string, questionId: string, text: string, strategyId?: string) {
-    const [aiLang, snapshot, memories, data, history] = await Promise.all([
-
+    const [aiLang, snapshot, memories, data, history, org, documents] = await Promise.all([
       this.context.getAiLanguage(companyId),
       this.context.getOperationalSnapshot(companyId),
       this.memory.relevantContext(companyId, text),
@@ -394,6 +393,8 @@ export class AssistantService {
         orderBy: { createdAt: 'desc' },
         take: 10,
       }),
+      this.context.getOrgContext(companyId),
+      this.context.getKnowledgeContext(companyId, text),
     ]);
     const res = await this.llm.chat({
       messages: [
@@ -408,11 +409,15 @@ export class AssistantService {
             'kind is one of CREATE_PROJECT, CREATE_TASK, CREATE_GOAL, CREATE_PLAN, CREATE_STRATEGY, SET_DEADLINE, SET_ASSIGNEE (only when the owner explicitly asks for that change), ' +
             'FIND_PROJECT, PROGRESS, REPORT, VERIFY, BRIEFING, OVERDUE, FINANCE, KPI, TEAM, DOCUMENTS, or CHAT for anything else. ' +
             'When the owner states a business goal to reach, use CREATE_PROJECT, put the goal in "goal" and a short name in "title". ' +
-            'For CREATE_PROJECT and CREATE_PLAN always propose 3-8 concrete steps. Changes run only after the owner confirms them.\n\n' +
+            'For CREATE_PROJECT and CREATE_PLAN always propose 3-8 concrete steps. Changes run only after the owner confirms them.\n' +
+            'Who reports to whom, who heads what and who answers for what come only from the company structure below; never invent them. ' +
+            'You may suggest changes to the structure (a new department or position, a missing head, an overloaded manager, redistributing duties), ' +
+            'but moves, promotions, demotions and dismissals are made only by the owner in the Company section. ' +
+            'When you use a company document, name it as the source.\n\n' +
             (strategyId
               ? `The dialogue is about this strategy; name the source of every claim: ${JSON.stringify(await this.strategy.facts(companyId, strategyId, aiLang))}\n\n`
               : '') +
-            `${snapshot}\n\nFinance: ${JSON.stringify(data.finance)}\nAlerts: ${JSON.stringify(data.alerts.slice(0, 10))}\n\n${memories}`,
+            `${org}\n\n${snapshot}\n\nFinance: ${JSON.stringify(data.finance)}\nAlerts: ${JSON.stringify(data.alerts.slice(0, 10))}\n\n${memories}\n\n${documents}`,
         },
         ...history.reverse().map((m) => ({ role: m.fromUser ? ('user' as const) : ('assistant' as const), content: m.content.slice(0, 1500) })),
         { role: 'user' as const, content: text },
