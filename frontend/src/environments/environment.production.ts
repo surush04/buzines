@@ -1,6 +1,7 @@
 export const environment = {
   production: true,
-  // Replaced at Vercel build time by scripts/patch-env.mjs from API_URL / WS_URL.
-  apiUrl: 'https://REPLACE_WITH_CLOUDFLARE_PUBLIC_HOST/api/v1',
-  wsUrl: 'https://REPLACE_WITH_CLOUDFLARE_PUBLIC_HOST/events',
+  // Same-origin by default (Coolify: nginx proxies /api/ and /socket.io/ to the backend).
+  // Render/Netlify/Vercel builds overwrite these via scripts/patch-env.mjs when API_URL is set.
+  apiUrl: '/api/v1',
+  wsUrl: '/events',
 };

@@ -20,7 +20,7 @@ if (configuredApiUrl && configuredApiUrl !== apiUrl) {
 
 if (!apiUrl) {
   console.warn(
-    'API_URL is not set. Production build will keep the REPLACE_WITH_CLOUDFLARE_PUBLIC_HOST placeholder.',
+    'API_URL is not set. Production build uses the same-origin /api/v1 (nginx proxy).',
   );
   process.exit(0);
 }

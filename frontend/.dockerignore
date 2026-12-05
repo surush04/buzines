@@ -4,3 +4,6 @@ dist
 .git
 *.log
 npm-debug.log*
+coverage
+.env
+.env.*

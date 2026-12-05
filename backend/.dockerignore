@@ -6,3 +6,6 @@ generated
 *.db
 *.db-journal
 .env
+coverage
+.env.*
+!.env.example
