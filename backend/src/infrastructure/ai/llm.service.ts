@@ -25,6 +25,10 @@ export class LlmService {
         baseURL: 'https://api.groq.com/openai/v1',
       });
     }
+
+    if (!this.openai && !this.groq) {
+      this.logger.warn('GROQ_API_KEY and OPENAI_API_KEY are empty: AI features run in limited mode.');
+    }
   }
 
   isAvailable(): boolean {

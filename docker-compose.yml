@@ -71,7 +71,7 @@ services:
       - POSTGRES_PASSWORD=${SERVICE_PASSWORD_POSTGRES}
       - POSTGRES_DB=ai_business_manager
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data_v2:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U abm -d ai_business_manager"]
       interval: 5s
@@ -91,5 +91,5 @@ services:
       retries: 5
 
 volumes:
-  postgres_data:
+  postgres_data_v2:
   redis_data:
