@@ -1,23 +1,30 @@
 services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      - SERVICE_FQDN_APP_3000
+      - DATABASE_URL=postgresql://abm:${SERVICE_PASSWORD_POSTGRES}@postgres:5432/ai_business_manager
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      - postgres
+      - redis
+
   postgres:
     image: postgres:16-alpine
-    container_name: abm-postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: abm
-      POSTGRES_PASSWORD: abm_secret
+      POSTGRES_PASSWORD: ${SERVICE_PASSWORD_POSTGRES}
       POSTGRES_DB: ai_business_manager
-    ports:
-      - '5432:5432'
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
   redis:
     image: redis:7-alpine
-    container_name: abm-redis
     restart: unless-stopped
-    ports:
-      - '6379:6379'
     volumes:
       - redis_data:/data
 
